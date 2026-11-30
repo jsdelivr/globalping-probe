@@ -53,28 +53,24 @@ export const TraceDigParser = {
 			resolver: string;
 		}> = [];
 
-		const pushNewHop = () => {
-			groups.push({
-				statusCodeName: null,
-				statusCode: null,
-				answers: [],
-				timings: { total: 0 },
-				resolver: '',
-			});
-		};
-
-		pushNewHop();
-
 		for (let i = 0; i < lines.length - 1; i++) {
-			const groupIndex = groups.length - 1;
 			const line = lines[i];
 
-			if (!line) {
-				// The empty line after the "Received" line ends the hop.
-				if (groups[groupIndex]!.resolver) {
-					pushNewHop();
-				}
+			if (line?.startsWith(';; Got answer:')) {
+				groups.push({
+					statusCodeName: null,
+					statusCode: null,
+					answers: [],
+					timings: { total: 0 },
+					resolver: '',
+				});
 
+				continue;
+			}
+
+			const group = groups.at(-1);
+
+			if (!line || !group) {
 				continue;
 			}
 
@@ -82,15 +78,15 @@ export const TraceDigParser = {
 				const status = ClassicDigParser.getStatus(line);
 
 				if (status) {
-					groups[groupIndex]!.statusCodeName = status.statusCodeName;
-					groups[groupIndex]!.statusCode = status.statusCode;
+					group.statusCodeName = status.statusCodeName;
+					group.statusCode = status.statusCode;
 				}
 
 				const footer = FOOTER_REG_EXP.exec(line);
 
 				if (footer) {
-					groups[groupIndex]!.resolver = String(footer[1]);
-					groups[groupIndex]!.timings.total = Number(footer[2]);
+					group.resolver = String(footer[1]);
+					group.timings.total = Number(footer[2]);
 				}
 
 				continue;
@@ -100,11 +96,10 @@ export const TraceDigParser = {
 				continue;
 			}
 
-			const answer = SharedDigParser.parseSection(line.split(/\s+/g));
-			groups[groupIndex]!.answers.push(answer);
+			group.answers.push(SharedDigParser.parseSection(line.split(/\s+/g)));
 		}
 
-		return groups.filter(group => group.resolver || group.statusCode !== null || group.answers.length);
+		return groups;
 	},
 
 	toJsonOutput (result: Partial<DnsParseResponse>): DnsParseResponseJson {

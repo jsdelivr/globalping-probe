@@ -1272,6 +1272,12 @@ describe('dns command', () => {
 				expect(result).to.deep.include({ status: 'failed', failureSource: 'resolver', hops: [] });
 			});
 
+			it('should fail a trace with a hop without a resolver before the next hop', async () => {
+				const result = await run(getCmdMock('dig/trace.server-found').replace(/^;; Received 55 .*$/m, ''), true);
+
+				expect(result).to.deep.include({ status: 'failed', failureSource: 'resolver', hops: [] });
+			});
+
 			it('should fail a trace with a hop without a status', async () => {
 				const result = await run(getCmdMock('dig/trace.server-found').replace(/^;; ->>HEADER<<-.*id: 46526\n/m, ''), true);
 
