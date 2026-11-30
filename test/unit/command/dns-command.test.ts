@@ -140,6 +140,7 @@ describe('dns command', () => {
 
 				const args = argBuilder(options);
 				expect(args).to.not.include('+trace');
+				expect(args).to.not.include('+comments');
 			});
 
 			it('should add the flag', () => {
@@ -160,6 +161,7 @@ describe('dns command', () => {
 
 				const args = argBuilder(options);
 				expect(args).to.include('+trace');
+				expect(args).to.include('+comments');
 			});
 		});
 
@@ -1227,6 +1229,59 @@ describe('dns command', () => {
 			it('should report a private IP resolver option as private', async () => {
 				expect(await runFailed('', '10.0.0.1', true)).to.equal('private');
 				expect(await runFailed(';; no servers could be reached\n', '::10.0.0.1')).to.equal('private');
+			});
+		});
+
+		describe('incomplete result', () => {
+			const run = async (stdout: string, trace: boolean) => {
+				const options = {
+					type: 'dns' as const,
+					timeout: 7,
+					target: 'abc.com',
+					trace,
+					query: { type: 'A' },
+					protocol: 'UDP',
+					port: 53,
+					inProgressUpdates: false,
+					ipVersion: 4,
+				};
+				const mockCmd = getExecaMock();
+				const dns = new DnsCommand((): any => mockCmd);
+				const runPromise = dns.run(mockSocket as any, 'measurement', 'test', options);
+
+				mockCmd.resolve({ stdout });
+				await runPromise;
+				return (mockSocket.emit.lastCall.args[1] as any).result;
+			};
+
+			it('should fail a result without a resolver', async () => {
+				const result = await run(getCmdMock('dns-success-linux').replace(/^;; SERVER:.*\n/m, ''), false);
+
+				expect(result).to.include({ status: 'failed', failureSource: 'resolver', resolver: null });
+			});
+
+			it('should fail a result without a status', async () => {
+				const result = await run(getCmdMock('dns-success-linux').replace(/^;; ->>HEADER<<-.*\n/m, ''), false);
+
+				expect(result).to.include({ status: 'failed', failureSource: 'resolver', resolver: 'private' });
+			});
+
+			it('should fail a trace with a hop without a resolver', async () => {
+				const result = await run(getCmdMock('dig/trace.server-found').replace(/^;; Received 51 .*$/m, ''), true);
+
+				expect(result).to.deep.include({ status: 'failed', failureSource: 'resolver', hops: [] });
+			});
+
+			it('should fail a trace with a hop without a resolver before the next hop', async () => {
+				const result = await run(getCmdMock('dig/trace.server-found').replace(/^;; Received 55 .*$/m, ''), true);
+
+				expect(result).to.deep.include({ status: 'failed', failureSource: 'resolver', hops: [] });
+			});
+
+			it('should fail a trace with a hop without a status', async () => {
+				const result = await run(getCmdMock('dig/trace.server-found').replace(/^;; ->>HEADER<<-.*id: 46526\n/m, ''), true);
+
+				expect(result).to.deep.include({ status: 'failed', failureSource: 'resolver', hops: [] });
 			});
 		});
 	});

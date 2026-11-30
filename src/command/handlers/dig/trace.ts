@@ -5,6 +5,7 @@ import {
 	type DnsParseLoopResponse,
 	type DnsParseLoopResponseJson,
 } from './shared.js';
+import ClassicDigParser from './classic.js';
 import type { FailureSource, TestStatus } from '../../../types.js';
 
 export type DnsParseResponse = {
@@ -21,8 +22,7 @@ export type DnsParseResponseJson = {
 	rawOutput: string;
 };
 
-const RESOLVER_REG_EXP = /from.*\((.*?)\)/;
-const QUERY_TIME_REG_EXP = /in\s+(\d+)\s+ms/;
+const FOOTER_REG_EXP = /^;; Received .* from .*\((.*?)\) in (\d+) ms/;
 
 export const TraceDigParser = {
 	rewrite (rawOutput: string): string {
@@ -46,36 +46,48 @@ export const TraceDigParser = {
 
 	parseLoop (lines: string[]): DnsParseLoopResponse[] {
 		const groups: Array<{
+			statusCodeName: string | null;
+			statusCode: number | null;
 			answers: DnsSection[];
 			timings: { total: number };
 			resolver: string;
 		}> = [];
 
-		const pushNewHop = () => {
-			groups.push({
-				answers: [],
-				timings: { total: 0 },
-				resolver: '',
-			});
-		};
-
-		pushNewHop();
-
 		for (let i = 0; i < lines.length - 1; i++) {
-			const groupIndex = groups.length - 1;
 			const line = lines[i];
 
-			if (!line) {
-				pushNewHop();
+			if (line?.startsWith(';; Got answer:')) {
+				groups.push({
+					statusCodeName: null,
+					statusCode: null,
+					answers: [],
+					timings: { total: 0 },
+					resolver: '',
+				});
+
+				continue;
+			}
+
+			const group = groups.at(-1);
+
+			if (!line || !group) {
 				continue;
 			}
 
 			if (line.startsWith(';;')) {
-				const resolver = RESOLVER_REG_EXP.exec(line);
-				const queryTime = QUERY_TIME_REG_EXP.exec(line);
+				const status = ClassicDigParser.getStatus(line);
 
-				groups[groupIndex]!.timings.total = queryTime ? Number(queryTime[1]) : 0;
-				groups[groupIndex]!.resolver = resolver ? String(resolver[1]) : '';
+				if (status) {
+					group.statusCodeName = status.statusCodeName;
+					group.statusCode = status.statusCode;
+				}
+
+				const footer = FOOTER_REG_EXP.exec(line);
+
+				if (footer) {
+					group.resolver = String(footer[1]);
+					group.timings.total = Number(footer[2]);
+				}
 
 				continue;
 			}
@@ -84,13 +96,10 @@ export const TraceDigParser = {
 				continue;
 			}
 
-			const answer = SharedDigParser.parseSection(line.split(/\s+/g));
-			groups[groupIndex]!.answers.push(answer);
+			group.answers.push(SharedDigParser.parseSection(line.split(/\s+/g)));
 		}
 
-		return groups.map(item => ({
-			...item, answers: item.answers,
-		}));
+		return groups;
 	},
 
 	toJsonOutput (result: Partial<DnsParseResponse>): DnsParseResponseJson {
@@ -99,6 +108,8 @@ export const TraceDigParser = {
 			...(result.status === 'failed' && { failureSource: result.failureSource }),
 			rawOutput: result.rawOutput!,
 			hops: (result.hops ?? []).map(h => ({
+				statusCodeName: h.statusCodeName ?? null,
+				statusCode: h.statusCode ?? null,
 				answers: h.answers ?? [],
 				timings: {
 					...(h.timings ?? { total: 0 }),
