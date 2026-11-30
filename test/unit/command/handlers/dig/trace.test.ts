@@ -28,6 +28,13 @@ describe('dig trace helper', () => {
 			]);
 		});
 
+		it('should skip blank groups', () => {
+			const rawOutput = `${getCmdMock('dig/trace.server-found')}\n\n\n`;
+			const parsedOutput = TraceDigParser.parse(rawOutput) as DnsParseResponse;
+
+			expect(parsedOutput.hops.map(hop => hop.resolver)).to.deep.equal([ '127.0.0.1', 'localhost' ]);
+		});
+
 		it('should skip comment lines', () => {
 			const rawOutput = getCmdMock('dig/trace.server-found');
 			const parsedOutput = TraceDigParser.parse(rawOutput) as DnsParseResponse;

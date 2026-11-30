@@ -22,8 +22,7 @@ export type DnsParseResponseJson = {
 	rawOutput: string;
 };
 
-const RESOLVER_REG_EXP = /from.*\((.*?)\)/;
-const QUERY_TIME_REG_EXP = /in\s+(\d+)\s+ms/;
+const FOOTER_REG_EXP = /^;; Received .* from .*\((.*?)\) in (\d+) ms/;
 
 export const TraceDigParser = {
 	rewrite (rawOutput: string): string {
@@ -87,11 +86,12 @@ export const TraceDigParser = {
 					groups[groupIndex]!.statusCode = status.statusCode;
 				}
 
-				const resolver = RESOLVER_REG_EXP.exec(line);
-				const queryTime = QUERY_TIME_REG_EXP.exec(line);
+				const footer = FOOTER_REG_EXP.exec(line);
 
-				groups[groupIndex]!.timings.total = queryTime ? Number(queryTime[1]) : 0;
-				groups[groupIndex]!.resolver = resolver ? String(resolver[1]) : '';
+				if (footer) {
+					groups[groupIndex]!.resolver = String(footer[1]);
+					groups[groupIndex]!.timings.total = Number(footer[2]);
+				}
 
 				continue;
 			}
@@ -104,9 +104,7 @@ export const TraceDigParser = {
 			groups[groupIndex]!.answers.push(answer);
 		}
 
-		return groups.map(item => ({
-			...item, answers: item.answers,
-		}));
+		return groups.filter(group => group.resolver || group.statusCode !== null || group.answers.length);
 	},
 
 	toJsonOutput (result: Partial<DnsParseResponse>): DnsParseResponseJson {

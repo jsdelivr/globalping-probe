@@ -190,7 +190,7 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 
 			isResultPrivate = this.hasResultPrivateIp(parsedResult, cmdOptions.target);
 
-			result = parsedResult;
+			result = this.failIfIncomplete(parsedResult);
 		} catch (error: unknown) {
 			let output = 'Test failed. Please try again.';
 
@@ -268,6 +268,25 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 		}
 
 		return false;
+	}
+
+	private failIfIncomplete (result: DnsParseResponseClassic | DnsParseResponseTrace): Partial<DnsParseResponseClassic | DnsParseResponseTrace> {
+		const isComplete = (response: DnsParseLoopResponse) => response.statusCode !== null && Boolean(response.resolver);
+
+		if (!isTrace(result) && isComplete(result)) {
+			return result;
+		}
+
+		if (isTrace(result) && result.hops.length > 0 && result.hops.every(isComplete)) {
+			return result;
+		}
+
+		return {
+			status: 'failed',
+			failureSource: 'resolver',
+			rawOutput: result.rawOutput,
+			...(!isTrace(result) ? { resolver: result.resolver } : {}),
+		};
 	}
 
 	private rewrite (rawOutput: string, trace: boolean): string {
