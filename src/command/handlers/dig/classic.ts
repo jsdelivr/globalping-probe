@@ -26,7 +26,8 @@ export type DnsParseResponseJson = DnsParseLoopResponseJson & {
 
 const QUERY_TIME_REG_EXP = /Query\s+time:\s+(\d+)/;
 const RESOLVER_REG_EXP = /SERVER:.*?\((.*?)\)/;
-const STATUS_CODE_NAME_REG_EXP = /status:\s*([A-Z]+)/;
+const STATUS_REG_EXP = /^;; ->>HEADER<<-.*\bstatus: ([^,\s]+)/;
+const NUMERIC_STATUS_REG_EXP = /^(?:RESERVED|\?)(\d+)$/;
 
 export const ClassicDigParser = {
 	rewrite (rawOutput: string): string {
@@ -97,11 +98,11 @@ export const ClassicDigParser = {
 				result.timings.total = time;
 			}
 
-			const statusCodeName = ClassicDigParser.getStatusCodeName(line);
+			const status = ClassicDigParser.getStatus(line);
 
-			if (statusCodeName) {
-				result.statusCodeName = statusCodeName;
-				result.statusCode = statusNameToStatusCodeMap[statusCodeName.toLowerCase()] ?? null;
+			if (status) {
+				result.statusCodeName = status.statusCodeName;
+				result.statusCode = status.statusCode;
 			}
 
 			const serverMatch = ClassicDigParser.getResolverServer(line);
@@ -168,14 +169,26 @@ export const ClassicDigParser = {
 		return Number(result[1]);
 	},
 
-	getStatusCodeName (line: string): string | undefined {
-		const result = STATUS_CODE_NAME_REG_EXP.exec(line);
+	getStatus (line: string): { statusCodeName: string; statusCode: number } | undefined {
+		const statusCodeName = STATUS_REG_EXP.exec(line)?.[1];
 
-		if (!result) {
+		if (!statusCodeName) {
 			return;
 		}
 
-		return result[1];
+		const statusCode = statusNameToStatusCodeMap[statusCodeName.toLowerCase()];
+
+		if (statusCode !== undefined) {
+			return { statusCodeName, statusCode };
+		}
+
+		const number = NUMERIC_STATUS_REG_EXP.exec(statusCodeName)?.[1];
+
+		if (number === undefined) {
+			return;
+		}
+
+		return { statusCodeName, statusCode: Number(number) };
 	},
 
 	getResolverServer (line: string): string | undefined {

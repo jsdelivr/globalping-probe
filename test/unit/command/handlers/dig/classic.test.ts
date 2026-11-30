@@ -49,4 +49,26 @@ describe('classic dig parser', () => {
 			].join('\n'));
 		});
 	});
+
+	describe('getStatus', () => {
+		const header = (status: string) => `;; ->>HEADER<<- opcode: QUERY, status: ${status}, id: 22125`;
+
+		it('reads a known status name', () => {
+			expect(ClassicDigParser.getStatus(header('NXDOMAIN'))).to.deep.equal({ statusCodeName: 'NXDOMAIN', statusCode: 3 });
+			expect(ClassicDigParser.getStatus(header('BADCOOKIE'))).to.deep.equal({ statusCodeName: 'BADCOOKIE', statusCode: 23 });
+		});
+
+		it('reads the code of a status without a name', () => {
+			expect(ClassicDigParser.getStatus(header('RESERVED12'))).to.deep.equal({ statusCodeName: 'RESERVED12', statusCode: 12 });
+			expect(ClassicDigParser.getStatus(header('?3841'))).to.deep.equal({ statusCodeName: '?3841', statusCode: 3841 });
+		});
+
+		it('returns nothing for an unknown status name', () => {
+			expect(ClassicDigParser.getStatus(header('NEWCODE'))).to.equal(undefined);
+		});
+
+		it('reads the status only from the header line', () => {
+			expect(ClassicDigParser.getStatus('example.com.\t60\tIN\tTXT\t"status: NOERROR, ok"')).to.equal(undefined);
+		});
+	});
 });

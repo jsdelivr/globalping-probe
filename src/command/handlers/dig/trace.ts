@@ -6,7 +6,6 @@ import {
 	type DnsParseLoopResponseJson,
 } from './shared.js';
 import ClassicDigParser from './classic.js';
-import { statusNameToStatusCodeMap } from './dig-status-code-map.js';
 import type { FailureSource, TestStatus } from '../../../types.js';
 
 export type DnsParseResponse = {
@@ -81,11 +80,11 @@ export const TraceDigParser = {
 			}
 
 			if (line.startsWith(';;')) {
-				const statusCodeName = ClassicDigParser.getStatusCodeName(line);
+				const status = ClassicDigParser.getStatus(line);
 
-				if (statusCodeName) {
-					groups[groupIndex]!.statusCodeName = statusCodeName;
-					groups[groupIndex]!.statusCode = statusNameToStatusCodeMap[statusCodeName.toLowerCase()] ?? null;
+				if (status) {
+					groups[groupIndex]!.statusCodeName = status.statusCodeName;
+					groups[groupIndex]!.statusCode = status.statusCode;
 				}
 
 				const resolver = RESOLVER_REG_EXP.exec(line);
