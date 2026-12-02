@@ -255,8 +255,8 @@ describe('mtr parser helper', () => {
 			expect(hops.map(hop => hop.resolvedAddress)).to.deep.equal([ '192.168.0.1', undefined, '62.252.67.181', undefined ]);
 
 			expect(MtrParser.outputBuilder(hops)).to.equal([
-				'Host                                     Loss% Drop Rcv Avg  StDev  Javg',
-				'1. AS??? _gateway (192.168.0.1)           0.0%    0   1 1.0    0.0   1.0',
+				'Host                                     Loss% Drop Rcv  Avg  StDev  Javg',
+				'1. AS??? _gateway (192.168.0.1)           0.0%    0   1  1.0    0.0   1.0',
 				'2. AS??? (waiting for reply)',
 				'3. AS??? 62.252.67.181 (62.252.67.181)    0.0%    0   1 10.0    0.0  10.0',
 				'4. AS??? (waiting for reply)',

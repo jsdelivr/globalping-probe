@@ -84,7 +84,7 @@ export class FakeMtrCommand implements CommandInterface<object> {
 								},
 							],
 							resolvedAddress: '172.17.0.1',
-							resolvedHostname: '172.17.0.1',
+							resolvedHostname: '_gateway',
 						},
 						{
 							stats: {
@@ -113,7 +113,7 @@ export class FakeMtrCommand implements CommandInterface<object> {
 								},
 							],
 							resolvedAddress: '192.168.0.1',
-							resolvedHostname: '192.168.0.1',
+							resolvedHostname: null,
 						},
 						{
 							stats: {
@@ -237,7 +237,7 @@ export class FakeMtrCommand implements CommandInterface<object> {
 								},
 							],
 							resolvedAddress: '72.14.203.234',
-							resolvedHostname: '72.14.203.234',
+							resolvedHostname: null,
 						},
 						{
 							stats: {
@@ -268,7 +268,7 @@ export class FakeMtrCommand implements CommandInterface<object> {
 								},
 							],
 							resolvedAddress: '142.250.227.13',
-							resolvedHostname: '142.250.227.13',
+							resolvedHostname: null,
 						},
 						{
 							stats: {
@@ -299,7 +299,7 @@ export class FakeMtrCommand implements CommandInterface<object> {
 								},
 							],
 							resolvedAddress: '209.85.253.225',
-							resolvedHostname: '209.85.253.225',
+							resolvedHostname: null,
 						},
 						{
 							stats: {
