@@ -68,10 +68,10 @@ export const MtrParser = {
 			hostname: Math.max(...hostLabels.map(hostLabel => hostLabel.length)),
 			loss: 6,
 			drop: Math.max(4, ...hops.map(h => String(h?.stats?.drop ?? 0).length)),
-			avg: Math.max(...hops.map(h => String(h?.stats?.avg ?? 0).length)),
+			avg: Math.max(...hops.map(h => formatTimingStat(h?.stats?.avg ?? 0).length)),
 			rcv: 2 + Math.max(...hops.map(h => String(h?.stats?.drop ?? 0).length)),
 			stDev: 6,
-			jAvg: 5,
+			jAvg: Math.max(5, ...hops.map(h => formatTimingStat(h?.stats?.jAvg ?? 0).length)),
 		};
 
 		const header = [
