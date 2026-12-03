@@ -17,6 +17,7 @@ jobs:
     steps:
       - name: Check IPv6 on the runner
         run: |
+          lscpu | grep 'Model name'
           ip addr
           ip -6 route
           curl -4 -sm 5 https://ipinfo.io/json || true
