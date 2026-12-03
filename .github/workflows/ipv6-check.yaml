@@ -8,62 +8,25 @@ jobs:
   check:
     name: Check IPv6 (${{ matrix.run }})
     runs-on: ubicloud-standard-4
-    timeout-minutes: 15
+    timeout-minutes: 5
     strategy:
       matrix:
         run: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 ]
       fail-fast: false
 
     steps:
-      - name: Ping over IPv6 for 5 minutes
+      - name: Check IPv6 on the runner
         run: |
-          show_network() {
-            echo "::group::Network $1"
-            ip -6 addr || true
-            ip -6 route || true
-            ip -6 neigh || true
-            sudo sysctl -a 2>/dev/null | grep -E '^net\.ipv6\.conf\.[^.]+\.(forwarding|accept_ra) ' || true
-            docker network inspect bridge || true
-            sudo ip6tables -t nat -S || true
-            sudo ip6tables -S || true
-            echo "::endgroup::"
-          }
-
-          show_routes() {
-            echo "::group::Routes to api.globalping.io"
-            tracepath -6 -m 15 api.globalping.io || true
-            docker run --rm --dns 1.1.1.1 alpine traceroute6 -m 15 -w 2 api.globalping.io || true
-            docker run --rm --dns 1.1.1.1 alpine ping -4 -c 2 -W 3 api.globalping.io || true
-            echo "::endgroup::"
-          }
-
-          show_network "before Docker restart"
-
-          sudo cat /etc/docker/daemon.json | jq '. + { "ipv6": true, "fixed-cidr-v6": "2001:db8:1::/64", "experimental": true, "ip6tables": true }' > daemon.json
-          sudo mv daemon.json /etc/docker/
-          sudo systemctl restart docker
-
-          show_network "after Docker restart"
+          ip addr
+          ip -6 route
+          curl -4 -sm 5 https://ipinfo.io/json || true
+          echo
 
           failed=0
 
-          for sample in $(seq 20); do
-            echo "--- sample $sample $(date -u +%T) route: $(ip -6 route show default | head -1)"
-            ok=1
-
-            for target in api.globalping.io 2606:4700:4700::1111; do
-              ping -6 -c 2 -W 3 $target || { ok=0; echo "RESULT sample=$sample host $target FAIL"; }
-              docker run --rm --dns 1.1.1.1 alpine ping -6 -c 2 -W 3 $target || { ok=0; echo "RESULT sample=$sample container $target FAIL"; }
-            done
-
-            if [ $ok = 0 ] && [ $failed = 0 ]; then
-              failed=1
-              show_network "at first failure"
-              show_routes
-            fi
-
-            sleep 10
+          for target in api.globalping.io 2606:4700:4700::1111; do
+            ping -6 -c 2 -W 3 $target || { failed=1; echo "RESULT host $target FAIL"; }
           done
 
-          echo "RESULT job failed=$failed"
+          ip -6 addr show scope global | grep -q 'inet6 [23]' && echo "RESULT public IPv6: yes" || echo "RESULT public IPv6: no"
           exit $failed
