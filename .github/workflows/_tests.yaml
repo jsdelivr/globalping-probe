@@ -127,6 +127,16 @@ jobs:
           sudo mv daemon.json /etc/docker/
           sudo systemctl restart docker
           docker restart $(docker ps -aq)
+      - name: Wait for IPv6 in Docker containers
+        run: |
+          for attempt in $(seq 6); do
+            docker run --rm alpine ping -6 -c 1 -W 5 api.globalping.io && exit 0
+            sleep 5
+          done
+
+          # Shows if the host itself has IPv6.
+          ping -6 -c 3 api.globalping.io
+          exit 1
       - name: Set up Redis
         env:
           CURRENT_BRANCH: ${{ github.head_ref || github.ref_name }}
