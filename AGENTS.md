@@ -3,7 +3,7 @@
 ## Project
 
 - Node.js ESM TypeScript service for Globalping probes. It connects to the Globalping API and runs ping, traceroute, MTR, DNS, and HTTP measurements.
-- Supports Node.js 18, 20, 22, 24, and 26. The production image uses Node.js 22 on Debian Linux.
+- Supports Node.js 22, 24, and 26. The production image uses Node.js 26 on Debian Linux, and Node.js 22 on 32-bit ARM.
 - The runtime depends on the Linux networking tools installed by the `Dockerfile`, including `ping`, `traceroute`, `dig`, `mtr`, and `unbuffer`.
 - Local development with `npm run dev` requires the main [Globalping API](https://github.com/jsdelivr/globalping) to be running.
 
