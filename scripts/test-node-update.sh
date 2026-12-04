@@ -23,8 +23,6 @@ container=$(docker create \
 	--add-host api.globalping.io:127.0.0.1 \
 	--add-host data.jsdelivr.com:127.0.0.1 \
 	--add-host api.github.com:127.0.0.1 \
-	-e API_HOST=ws://127.0.0.1:9 \
-	-e API_HTTP_HOST=http://127.0.0.1:9 \
 	-v "$root:/bundle:ro" \
 	"$image" /bin/bash -c '
 		rm -rf /app \
@@ -36,8 +34,9 @@ container=$(docker create \
 
 trap 'docker rm -f "$container" > /dev/null' EXIT
 
-# Step 2: start the container and wait until the probe tries to connect to the API.
-# The API is not reachable here, so a failed connection is the last thing a working probe can do.
+# Step 2: start the container and wait until the probe updates the entrypoint and node.js (if needed)
+# and tries to connect to the API. The probe exits after each update and Docker starts it again.
+# The API is not reachable here, so "Connection to API failed" means the probe is running successfully.
 docker start "$container" > /dev/null
 
 for _ in $(seq 300); do
@@ -68,6 +67,26 @@ echo "After: node $current, wanted $wanted, expected $expected"
 
 if [ "$wanted" != "$expected" ] || [ "$current" != "$expected" ]; then
 	echo "FAIL: the probe does not want or does not run the node.js version from the Dockerfile."
+	exit 1
+fi
+
+# Step 6: the probe must install libatomic only in the images that do not have it.
+case "$1 $arch" in
+	"0.29.0 amd64") libatomic=yes ;;
+	"0.29.0 arm64") libatomic=yes ;;
+	"0.29.0 arm")   libatomic=no ;;
+	"0.39.0 amd64") libatomic=yes ;;
+	"0.39.0 arm64") libatomic=yes ;;
+	"0.39.0 arm")   libatomic=no ;;
+	"latest arm")   libatomic=no ;;
+	*)              libatomic=any ;;
+esac
+
+installed=$(grep -q 'Installing libatomic' <<< "$logs" && echo yes || echo no)
+echo "libatomic: installed $installed, expected $libatomic"
+
+if [ "$libatomic" != any ] && [ "$installed" != "$libatomic" ]; then
+	echo "FAIL: the probe installed libatomic when it must not, or did not install it when it must."
 	exit 1
 fi
 
