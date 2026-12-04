@@ -1,4 +1,5 @@
 import os from 'node:os';
+import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 
 /*
@@ -46,6 +47,14 @@ export const getTotalDiskSize = () => {
 	} catch (e) {
 		console.error(e);
 		return 0;
+	}
+};
+
+export const getDebianVersion = () => {
+	try {
+		return fs.readFileSync('/etc/debian_version', 'utf8').trim();
+	} catch {
+		return undefined;
 	}
 };
 

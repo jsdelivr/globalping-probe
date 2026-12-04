@@ -1,13 +1,14 @@
 import os from 'node:os';
 import path from 'node:path';
 import * as fs from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { getAvailableDiskSpace, looksLikeV1HardwareDevice } from './lib/util.js';
 
-const WANTED_VERSION = 'v22.23.4';
+// Node.js has no 32-bit ARM builds after v22.
+const WANTED_VERSION = process.arch === 'arm' ? 'v22.23.4' : 'v26.14.0';
 const MIN_NODE_UPDATE_MEMORY = 250 * 1e6;
 const MIN_NODE_UPDATE_DISK_SPACE_MB = 1000;
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -81,12 +82,22 @@ function updateNode () {
 		// Copy nvm outside of node_modules so that we don't delete it during the next self-update.
 		execSync(`cp -r ${NODE_MODULES_NVM} /`);
 
+		// Node.js v25+ does not start without libatomic, so install it if needed.
+		execSync(path.join(dirname, 'sh/libatomic.sh'), { stdio: 'inherit' });
+
 		// Install the requested version.
 		execSync(`\\. $NVM_DIR/nvm.sh && nvm install -b ${WANTED_VERSION} && nvm alias default ${WANTED_VERSION}`, { env: { NVM_DIR }, stdio: 'inherit' });
 
 		// Symlink the new version to the default location to make the change permanent.
 		const newNodePath = execSync(`\\. $NVM_DIR/nvm.sh && nvm which ${WANTED_VERSION}`, { env: { NVM_DIR } }).toString().trim();
 		const oldNodePath = execSync('which node').toString().trim();
+
+		// Test run of the new node.js binary before switching to it.
+		execFileSync(newNodePath, [ '-e', `
+			require('child_process').execFileSync(process.execPath, ['-v']);
+			require('tls').createSecureContext();
+			require('fs').stat('/', (e) => { if (e) throw e; });
+		` ], { timeout: 60_000 });
 
 		console.log(`[${new Date().toISOString()}] Linking "${oldNodePath.trim()}" -> "${newNodePath}"`);
 		execSync(`ln -sf "${newNodePath.trim()}" "${oldNodePath}"`);

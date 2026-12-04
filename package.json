@@ -102,7 +102,7 @@
 		"*.{cjs,js,json,ts}": "eslint --cache --fix"
 	},
 	"engines": {
-		"node": "18 || 20 || 22 || 24 || 26"
+		"node": "22 || 24 || 26"
 	},
 	"allowScripts": {
 		"esbuild@0.25.4": true

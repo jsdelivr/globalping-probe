@@ -29,7 +29,7 @@ import { run as runStatsAgent } from './lib/stats/client.js';
 import { updateProbeSettings } from './lib/probe-settings.js';
 import { initStatusManager } from './status-manager/status-manager.js';
 import { logAdoptionCode } from './lib/log-adoption-code.js';
-import { getAvailableDiskSpace, getTotalDiskSize, looksLikeV1HardwareDevice } from './lib/util.js';
+import { getAvailableDiskSpace, getDebianVersion, getTotalDiskSize, looksLikeV1HardwareDevice } from './lib/util.js';
 import { VERSION } from './constants.js';
 import { cachedDnsLookupOne } from './lib/dns.js';
 
@@ -97,6 +97,9 @@ function connect (workerId?: number) {
 		query: {
 			version: VERSION,
 			nodeVersion: process.version,
+			imageNodeVersion: process.env['NODE_VERSION'] && `v${process.env['NODE_VERSION']}`,
+			debianVersion: getDebianVersion(),
+			arch: process.arch,
 			totalMemory: Math.min(process.constrainedMemory?.() || Infinity, os.totalmem()),
 			totalDiskSize: getTotalDiskSize(),
 			availableDiskSpace: getAvailableDiskSpace(),
