@@ -33,68 +33,6 @@ jobs:
           npm ci --omit=dev
           npm run test:dist
 
-  commpattest:
-    name: Run compat tests (${{ matrix.node-version }}.x)
-    runs-on: ubuntu-latest
-    container: node:${{ matrix.node-version }}-slim
-    strategy:
-      matrix:
-        node-version: [ 22, 24, 26 ]
-      fail-fast: false
-
-    steps:
-      - name: Install command-line tools
-        run: |
-          apt-get update
-          apt-get install --no-install-recommends -y git ca-certificates expect iputils-ping traceroute dnsutils mtr-tiny
-      - uses: actions/checkout@v7
-      - name: Install dependencies
-        run: npm ci
-      - name: Log compatibility environment
-        run: |
-          cat /etc/os-release
-          node --version
-          npm --version
-          dpkg-query --show --showformat='${Package} ${Version}\n' ca-certificates expect iputils-ping traceroute dnsutils bind9-dnsutils mtr-tiny
-          expect -v
-          ping -V
-          traceroute --version
-          dig -v
-          mtr --version
-      - name: Test command compatibility
-        run: npm run test:compat
-
-  updatetest:
-    name: Run node.js update tests (${{ matrix.image }}, ${{ matrix.platform }})
-    runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    strategy:
-      matrix:
-        platform: [ linux/amd64, linux/arm64, linux/arm ]
-        image: [ 0.29.0, 0.39.0, latest ]
-      fail-fast: false
-
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22.x
-      - name: Set up QEMU
-        if: matrix.platform == 'linux/arm'
-        uses: docker/setup-qemu-action@v4
-        with:
-          # see: https://github.com/tonistiigi/binfmt/issues/215
-          # see: https://github.com/docker/setup-qemu-action/issues/198
-          image: tonistiigi/binfmt:qemu-v7.0.0-28
-      - name: Build
-        run: |
-          npm ci && npm run build
-          rm -rf node_modules
-          npm ci --omit=dev
-      - name: Test node.js update
-        env:
-          DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
-        run: scripts/test-node-update.sh ${{ matrix.image }}
-
   e2etest:
     name: Run e2e tests
     runs-on: ubicloud-standard-4
@@ -176,3 +114,65 @@ jobs:
         run: |
           npm run test:e2e:docker
           npm run test:e2e:run
+
+  commpattest:
+    name: Run compat tests (${{ matrix.node-version }}.x)
+    runs-on: ubuntu-latest
+    container: node:${{ matrix.node-version }}-slim
+    strategy:
+      matrix:
+        node-version: [ 22, 24, 26 ]
+      fail-fast: false
+
+    steps:
+      - name: Install command-line tools
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y git ca-certificates expect iputils-ping traceroute dnsutils mtr-tiny
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: npm ci
+      - name: Log compatibility environment
+        run: |
+          cat /etc/os-release
+          node --version
+          npm --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' ca-certificates expect iputils-ping traceroute dnsutils bind9-dnsutils mtr-tiny
+          expect -v
+          ping -V
+          traceroute --version
+          dig -v
+          mtr --version
+      - name: Test command compatibility
+        run: npm run test:compat
+
+  updatetest:
+    name: Run node.js update tests (${{ matrix.image }}, ${{ matrix.platform }})
+    runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    strategy:
+      matrix:
+        platform: [ linux/amd64, linux/arm64, linux/arm ]
+        image: [ 0.29.0, 0.39.0, latest ]
+      fail-fast: false
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.x
+      - name: Set up QEMU
+        if: matrix.platform == 'linux/arm'
+        uses: docker/setup-qemu-action@v4
+        with:
+          # see: https://github.com/tonistiigi/binfmt/issues/215
+          # see: https://github.com/docker/setup-qemu-action/issues/198
+          image: tonistiigi/binfmt:qemu-v7.0.0-28
+      - name: Build
+        run: |
+          npm ci && npm run build
+          rm -rf node_modules
+          npm ci --omit=dev
+      - name: Test node.js update
+        env:
+          DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
+        run: scripts/test-node-update.sh ${{ matrix.image }}
