@@ -114,6 +114,9 @@ jobs:
         run: |
           npm run test:e2e:docker
           npm run test:e2e:run
+      - name: Print npm logs
+        if: failure()
+        run: tail -n 200 ~/.npm/_logs/*.log
 
   commpattest:
     name: Run compat tests (${{ matrix.node-version }}.x)
