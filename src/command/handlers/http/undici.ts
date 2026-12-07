@@ -274,6 +274,7 @@ function getConnector (
 				socket: tcpSocket,
 				servername: options.request.host || (!isIP(connectorOptions.hostname) ? connectorOptions.hostname : undefined),
 				rejectUnauthorized: false,
+				ciphers: `${tls.DEFAULT_CIPHERS}:@SECLEVEL=1`,
 				ALPNProtocols: options.protocol === 'HTTP2' ? [ 'h2' ] : [ 'http/1.1' ],
 			});
 
