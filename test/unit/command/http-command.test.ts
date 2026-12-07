@@ -863,7 +863,7 @@ describe(`.run() method`, () => {
 
 		expect(netConnectStub.calledOnce).to.be.true;
 		expect(mock.tlsConnectStub.calledOnce).to.be.true;
-		expect(mock.tlsConnectStub.firstCall.args[0]).to.include({ ciphers: `${tls.DEFAULT_CIPHERS}:@SECLEVEL=1` });
+		expect(mock.tlsConnectStub.firstCall.args[0]).to.include({ host: 'example.com', ciphers: `${tls.DEFAULT_CIPHERS}:@SECLEVEL=1` });
 
 		const result = mockedSocket.emit.firstCall.args[1].result;
 

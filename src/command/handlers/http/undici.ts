@@ -272,6 +272,7 @@ function getConnector (
 
 			const tlsSocket = tls.connect({
 				socket: tcpSocket,
+				host: connectorOptions.hostname,
 				servername: options.request.host || (!isIP(connectorOptions.hostname) ? connectorOptions.hostname : undefined),
 				rejectUnauthorized: false,
 				ciphers: `${tls.DEFAULT_CIPHERS}:@SECLEVEL=1`,
