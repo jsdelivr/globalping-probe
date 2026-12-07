@@ -40,7 +40,9 @@ trap 'docker rm -f "$container" > /dev/null' EXIT
 docker start "$container" > /dev/null
 
 for _ in $(seq 300); do
-	if docker logs "$container" 2>&1 | grep 'Connection to API failed' > /dev/null; then
+	logs=$(docker logs "$container" 2>&1)
+
+	if grep -q 'Connection to API failed' <<< "$logs"; then
 		break
 	fi
 
@@ -48,8 +50,7 @@ for _ in $(seq 300); do
 done
 
 # Step 3: print the container log without download progress bars and connection errors.
-logs=$(docker logs "$container" 2>&1)
-grep -v 'Connection to API failed' <<< "$logs" | tr '\r' '\n' | grep -v -E '^#|^\s*$' || true
+tr '\r' '\n' <<< "$logs" | grep -v -E 'Connection to API failed|^#|^\s*$' || true
 
 # Step 4: the probe must start completely.
 if ! grep -q 'Connection to API failed' <<< "$logs"; then
@@ -61,8 +62,8 @@ fi
 # The Dockerfile has one line for each architecture, e.g. "FROM node:26.14.0-bookworm-slim AS base-arm64".
 arch=$(docker exec "$container" dpkg --print-architecture | sed 's/armhf/arm/')
 expected=v$(sed -n "s/^FROM node:\([0-9.]*\).* AS base-$arch\$/\1/p" "$root/Dockerfile")
-wanted=$(grep -o 'Wanted node.js version .*' <<< "$logs" | tail -1 | awk '{ print $NF }')
-current=$(grep -o 'Current node.js version .*' <<< "$logs" | tail -1 | awk '{ print $NF }')
+wanted=$(sed -n 's/.*Wanted node.js version //p' <<< "$logs" | tail -1)
+current=$(sed -n 's/.*Current node.js version //p' <<< "$logs" | tail -1)
 echo "After: node $current, wanted $wanted, expected $expected"
 
 if [ "$wanted" != "$expected" ] || [ "$current" != "$expected" ]; then
