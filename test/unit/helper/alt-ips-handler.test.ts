@@ -1,12 +1,15 @@
 import * as td from 'testdouble';
 import sinon from 'sinon';
 import nock from 'nock';
+import config from 'config';
+import { RequestError } from 'got';
 import { expect } from 'chai';
 import type { Socket } from 'socket.io-client';
 
 import type { AltIpsClient as AltIpsClientType } from '../../../src/helper/alt-ips-client.js';
 
 describe('apiConnectAltIpsHandler', async () => {
+	const sandbox = sinon.createSandbox();
 	const networkInterfaces = sinon.stub();
 	let AltIpsClient: typeof AltIpsClientType;
 
@@ -88,6 +91,7 @@ describe('apiConnectAltIpsHandler', async () => {
 
 	afterEach(() => {
 		nock.cleanAll();
+		sandbox.restore();
 	});
 
 	after(() => {
@@ -137,6 +141,16 @@ describe('apiConnectAltIpsHandler', async () => {
 		]);
 
 		expect(nock.isDone()).to.equal(true);
+	});
+
+	it('should fail with a request error if the API is not reachable', async () => {
+		sandbox.stub(config, 'get').callThrough().withArgs('api.httpHost').returns('http://127.0.0.1:1');
+
+		const altIpsClient = new AltIpsClient({} as unknown as Socket, '1.1.1.1');
+		const error = await altIpsClient['getAltIpToken']('127.0.0.1').catch((error: unknown) => error);
+
+		expect(error).to.be.instanceof(RequestError);
+		expect((error as RequestError).code).to.equal('ECONNREFUSED');
 	});
 
 	it('should reject an empty alt IP acknowledgment', async () => {
