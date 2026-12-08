@@ -890,6 +890,37 @@ describe(`.run() method`, () => {
 		});
 	});
 
+	it('should join repeated certificate fields', async () => {
+		const mock = mockHttpsResponse([
+			'HTTP/1.1 200 OK',
+			'',
+			'',
+		]);
+
+		const cert = (mock.tlsSocket as any).getPeerCertificate();
+
+		(mock.tlsSocket as any).getPeerCertificate = () => ({
+			...cert,
+			issuer: { C: [ 'US', 'DE' ], O: [ 'First Org', 'Second Org' ], CN: [ 'First CA', 'Second CA' ] },
+			subject: { CN: [ 'example.com', 'www.example.com' ] },
+		});
+
+		await new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http' as const,
+			timeout: 5,
+			target: 'example.com',
+			inProgressUpdates: false,
+			protocol: 'HTTPS',
+			request: { method: 'GET', path: '/', query: '' },
+			ipVersion: 4,
+		});
+
+		const { tls } = mockedSocket.emit.firstCall.args[1].result;
+
+		expect(tls.issuer).to.deep.equal({ C: 'US, DE', O: 'First Org, Second Org', CN: 'First CA, Second CA' });
+		expect(tls.subject).to.deep.equal({ CN: 'example.com, www.example.com', alt: 'DNS:example.com, DNS:www.example.com' });
+	});
+
 	it('should check the certificate against the IP for an IP target', async () => {
 		const mock = mockHttpsResponse([
 			'HTTP/1.1 200 OK',
