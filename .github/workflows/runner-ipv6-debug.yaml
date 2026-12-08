@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [ control, docker-restart, forwarding, docker-ipv6 ]
-        run: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ]
+        variant: [ control, docker-ipv6 ]
+        run: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 ]
 
     services:
       mariadb:
@@ -31,6 +31,9 @@ jobs:
             ip -6 route || true
             ip -6 neigh || true
             ip -4 route || true
+            ip -4 neigh || true
+            ip -4 route get 1.1.1.1 || true
+            ip -6 route get 2606:4700:4700::1111 || true
             sysctl net.ipv6.conf.all.forwarding net.ipv6.conf.default.forwarding || true
             grep -H . /proc/sys/net/ipv6/conf/*/accept_ra /proc/sys/net/ipv6/conf/*/forwarding || true
             networkctl status --all --no-pager 2>/dev/null | head -60 || true
@@ -39,15 +42,20 @@ jobs:
           }
 
           ok () {
-            "$@" > /dev/null 2>&1 && echo ok || echo FAIL
+            if "$@" > out.log 2>&1; then
+              echo ok
+            else
+              echo "FAIL($?)"
+              { echo "--- $(date -u +%T) $*"; tail -4 out.log; } >> errors.log
+            fi
           }
 
           check () {
             echo "$(date -u +%T) +$((SECONDS - START))s" \
-              "ping4=$(ok ping -4 -c 1 -W 2 1.1.1.1)" \
-              "ping6=$(ok ping -6 -c 1 -W 2 2606:4700:4700::1111)" \
-              "http4=$(ok curl -4 -s -o /dev/null -m 5 https://registry.npmjs.org/)" \
-              "http6=$(ok curl -6 -s -o /dev/null -m 5 https://registry.npmjs.org/)" \
+              "ping4=$(ok ping -4 -c 3 -i 0.3 -W 2 1.1.1.1)" \
+              "ping6=$(ok ping -6 -c 3 -i 0.3 -W 2 2606:4700:4700::1111)" \
+              "http4=$(ok curl -4 -sS -o /dev/null -m 5 https://registry.npmjs.org/)" \
+              "http6=$(ok curl -6 -sS -o /dev/null -m 5 https://registry.npmjs.org/)" \
               "| $(ip -6 route show default | head -1)"
           }
 
@@ -55,7 +63,9 @@ jobs:
           TCPDUMP_PID=$!
 
           START=$SECONDS
+          touch errors.log
           state before
+          echo "PUBLIC_V6=$(ip -6 addr show scope global | grep inet6 | grep -vc ' fd')"
 
           for i in 1 2 3 4 5 6; do
             check | tee -a checks.log
@@ -84,7 +94,7 @@ jobs:
 
           FAILED=0
 
-          for i in $(seq 1 72); do
+          for i in $(seq 1 110); do
             LINE=$(check)
             echo "$LINE" | tee -a checks.log
 
@@ -97,6 +107,10 @@ jobs:
           done
 
           state end
+
+          echo "::group::check errors"
+          cat errors.log
+          echo "::endgroup::"
 
           echo "::group::router messages"
           sudo kill $TCPDUMP_PID || true
