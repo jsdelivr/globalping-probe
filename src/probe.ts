@@ -37,10 +37,7 @@ dns.setDefaultResultOrder('ipv4first');
 
 // The default value (250 ms) is too low for clients that are far from our servers
 // See https://github.com/nodejs/node/issues/52216 for more details
-// Supported (but also needed) only since node v18.18.0
-if (net.setDefaultAutoSelectFamilyAttemptTimeout) {
-	net.setDefaultAutoSelectFamilyAttemptTimeout(1000);
-}
+net.setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 // Set the expected variables on HW probes with older firmware
 // https://github.com/jsdelivr/globalping-hwprobe/issues/27

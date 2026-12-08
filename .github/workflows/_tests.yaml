@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [ 18.x, 20.x, 22.x, 24.x, 26.x ]
+        node-version: [ 22.x, 24.x, 26.x ]
       fail-fast: false
 
     env:
@@ -25,7 +25,7 @@ jobs:
           npm ci && npm run build
       - name: lint and test
         run: |
-          [[ $(node -v | cut -d. -f1 | tr -d 'v') -ge 20 ]] && npm run lint
+          npm run lint
           npm run coverage
       - name: test dist
         run: |
