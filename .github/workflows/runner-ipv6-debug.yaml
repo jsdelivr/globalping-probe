@@ -1,0 +1,108 @@
+name: Runner IPv6 debug
+
+on:
+  push:
+    branches: [ runner-ipv6-debug ]
+
+jobs:
+  network:
+    name: ${{ matrix.variant }} ${{ matrix.run }}
+    runs-on: ubicloud-standard-4
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [ control, docker-restart, forwarding, docker-ipv6 ]
+        run: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ]
+
+    services:
+      mariadb:
+        image: mariadb:11.8.6
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: 1
+
+    steps:
+      - name: Check the network
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          state () {
+            echo "::group::state $1 $(date -u +%T)"
+            ip -6 addr show scope global || true
+            ip -6 route || true
+            ip -6 neigh || true
+            ip -4 route || true
+            sysctl net.ipv6.conf.all.forwarding net.ipv6.conf.default.forwarding || true
+            grep -H . /proc/sys/net/ipv6/conf/*/accept_ra /proc/sys/net/ipv6/conf/*/forwarding || true
+            networkctl status --all --no-pager 2>/dev/null | head -60 || true
+            sudo ip6tables -S 2>/dev/null | head -30 || true
+            echo "::endgroup::"
+          }
+
+          ok () {
+            "$@" > /dev/null 2>&1 && echo ok || echo FAIL
+          }
+
+          check () {
+            echo "$(date -u +%T) +$((SECONDS - START))s" \
+              "ping4=$(ok ping -4 -c 1 -W 2 1.1.1.1)" \
+              "ping6=$(ok ping -6 -c 1 -W 2 2606:4700:4700::1111)" \
+              "http4=$(ok curl -4 -s -o /dev/null -m 5 https://registry.npmjs.org/)" \
+              "http6=$(ok curl -6 -s -o /dev/null -m 5 https://registry.npmjs.org/)" \
+              "| $(ip -6 route show default | head -1)"
+          }
+
+          sudo tcpdump -l -n -v -i any 'icmp6 and (ip6[40] == 134 or ip6[40] == 133)' > ra.log 2>&1 &
+          TCPDUMP_PID=$!
+
+          START=$SECONDS
+          state before
+
+          for i in 1 2 3 4 5 6; do
+            check | tee -a checks.log
+            sleep 5
+          done
+
+          echo "=== change: $VARIANT $(date -u +%T) +$((SECONDS - START))s" | tee -a checks.log
+
+          case "$VARIANT" in
+            docker-restart)
+              sudo systemctl restart docker
+              docker restart $(docker ps -aq)
+              ;;
+            forwarding)
+              sudo sysctl -w net.ipv6.conf.all.forwarding=1
+              ;;
+            docker-ipv6)
+              sudo cat /etc/docker/daemon.json | jq '. + { "ipv6": true, "fixed-cidr-v6": "2001:db8:1::/64", "experimental": true, "ip6tables": true }' > daemon.json
+              sudo mv daemon.json /etc/docker/
+              sudo systemctl restart docker
+              docker restart $(docker ps -aq)
+              ;;
+          esac
+
+          state after
+
+          FAILED=0
+
+          for i in $(seq 1 72); do
+            LINE=$(check)
+            echo "$LINE" | tee -a checks.log
+
+            if [[ "$LINE" == *FAIL* && "$FAILED" == 0 ]]; then
+              FAILED=1
+              state first-failure
+            fi
+
+            sleep 5
+          done
+
+          state end
+
+          echo "::group::router messages"
+          sudo kill $TCPDUMP_PID || true
+          sleep 1
+          cat ra.log
+          echo "::endgroup::"
+
+          echo "RESULT variant=$VARIANT fail_lines=$(sed -n '/=== change/,$p' checks.log | grep -c FAIL) before_fail_lines=$(sed '/=== change/q' checks.log | grep -c FAIL)"
+          exit $FAILED
