@@ -308,7 +308,7 @@ describe(`.run() method`, () => {
 		return { getRequest: () => request };
 	};
 
-	const mockHttpsResponse = (response: string[], options?: { address?: string; endResponse?: boolean }) => {
+	const mockHttpsResponse = (response: string[], options?: { address?: string; host?: string; endResponse?: boolean }) => {
 		let request = '';
 		const tcpSocket = new Duplex({
 			read () {},
@@ -320,7 +320,7 @@ describe(`.run() method`, () => {
 		(tcpSocket as any).remoteAddress = options?.address || '93.184.216.34';
 
 		netConnectStub.callsFake((connectOptions) => {
-			expect(connectOptions).to.deep.include({ host: 'example.com', port: 443 });
+			expect(connectOptions).to.deep.include({ host: options?.host || 'example.com', port: 443 });
 
 			process.nextTick(() => {
 				tcpSocket.emit('lookup', null, options?.address || '93.184.216.34', 4, 'example.com');
@@ -863,6 +863,7 @@ describe(`.run() method`, () => {
 
 		expect(netConnectStub.calledOnce).to.be.true;
 		expect(mock.tlsConnectStub.calledOnce).to.be.true;
+		expect(mock.tlsConnectStub.firstCall.args[0]).to.include({ host: 'example.com', ciphers: `${tls.DEFAULT_CIPHERS}:@SECLEVEL=1` });
 
 		const result = mockedSocket.emit.firstCall.args[1].result;
 
@@ -887,6 +888,59 @@ describe(`.run() method`, () => {
 			fingerprint256: 'AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99',
 			publicKey: '30:82:01:0A:02:82:01:01:00',
 		});
+	});
+
+	it('should join repeated certificate fields', async () => {
+		const mock = mockHttpsResponse([
+			'HTTP/1.1 200 OK',
+			'',
+			'',
+		]);
+
+		const cert = (mock.tlsSocket as any).getPeerCertificate();
+
+		(mock.tlsSocket as any).getPeerCertificate = () => ({
+			...cert,
+			issuer: { C: [ 'US', 'DE' ], O: [ 'First Org', 'Second Org' ], CN: [ 'First CA', 'Second CA' ] },
+			subject: { CN: [ 'example.com', 'www.example.com' ] },
+		});
+
+		await new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http' as const,
+			timeout: 5,
+			target: 'example.com',
+			inProgressUpdates: false,
+			protocol: 'HTTPS',
+			request: { method: 'GET', path: '/', query: '' },
+			ipVersion: 4,
+		});
+
+		const { tls } = mockedSocket.emit.firstCall.args[1].result;
+
+		expect(tls.issuer).to.deep.equal({ C: 'US, DE', O: 'First Org, Second Org', CN: 'First CA, Second CA' });
+		expect(tls.subject).to.deep.equal({ CN: 'example.com, www.example.com', alt: 'DNS:example.com, DNS:www.example.com' });
+	});
+
+	it('should check the certificate against the IP for an IP target', async () => {
+		const mock = mockHttpsResponse([
+			'HTTP/1.1 200 OK',
+			'',
+			'',
+		], {
+			host: '93.184.216.34',
+		});
+
+		await new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http' as const,
+			timeout: 5,
+			target: '93.184.216.34',
+			inProgressUpdates: false,
+			protocol: 'HTTPS',
+			request: { method: 'GET', path: '/', query: '' },
+			ipVersion: 4,
+		});
+
+		expect(mock.tlsConnectStub.firstCall.args[0]).to.include({ host: '93.184.216.34', servername: undefined });
 	});
 
 	it('should fail when HTTP/2 is requested but server does not support it', async () => {

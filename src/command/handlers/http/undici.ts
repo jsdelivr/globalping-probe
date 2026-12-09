@@ -182,6 +182,8 @@ const decompressors = Object.assign(Object.create(null), {
 
 const elapsedSince = (start: number) => Math.round(performance.now() - start);
 
+const joinValues = (value: string | string[]) => [ value ].flat().join(', ');
+
 // This function shouldn't be part of the class to avoid memory leaks.
 function getConnector (
 	options: HttpOptions,
@@ -272,8 +274,10 @@ function getConnector (
 
 			const tlsSocket = tls.connect({
 				socket: tcpSocket,
+				host: connectorOptions.hostname,
 				servername: options.request.host || (!isIP(connectorOptions.hostname) ? connectorOptions.hostname : undefined),
 				rejectUnauthorized: false,
+				ciphers: `${tls.DEFAULT_CIPHERS}:@SECLEVEL=1`,
 				ALPNProtocols: options.protocol === 'HTTP2' ? [ 'h2' ] : [ 'http/1.1' ],
 			});
 
@@ -305,12 +309,12 @@ function getConnector (
 					createdAt: cert.valid_from ? (new Date(cert.valid_from)).toISOString() : null,
 					expiresAt: cert.valid_to ? (new Date(cert.valid_to)).toISOString() : null,
 					issuer: {
-						...(cert.issuer?.C ? { C: cert.issuer.C } : {}),
-						...(cert.issuer?.O ? { O: cert.issuer.O } : {}),
-						...(cert.issuer?.CN ? { CN: cert.issuer.CN } : {}),
+						...(cert.issuer?.C ? { C: joinValues(cert.issuer.C) } : {}),
+						...(cert.issuer?.O ? { O: joinValues(cert.issuer.O) } : {}),
+						...(cert.issuer?.CN ? { CN: joinValues(cert.issuer.CN) } : {}),
 					},
 					subject: {
-						...(cert.subject?.CN ? { CN: cert.subject.CN } : {}),
+						...(cert.subject?.CN ? { CN: joinValues(cert.subject.CN) } : {}),
 						...(cert.subjectaltname ? { alt: cert.subjectaltname } : {}),
 					},
 					keyType: cert.asn1Curve || cert.nistCurve ? 'EC' : cert.modulus || cert.exponent ? 'RSA' : null,

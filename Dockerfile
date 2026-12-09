@@ -1,4 +1,8 @@
-FROM node:22.23.4-bookworm-slim AS builder
+FROM node:22.23.5-bookworm-slim AS base-arm
+FROM node:26.14.0-bookworm-slim AS base-arm64
+FROM node:26.14.0-bookworm-slim AS base-amd64
+
+FROM base-${TARGETARCH} AS builder
 
 WORKDIR /app
 
@@ -9,7 +13,7 @@ COPY config /app/config
 COPY @types /app/@types
 RUN npm run build
 
-FROM node:22.23.4-bookworm-slim
+FROM base-${TARGETARCH}
 
 ARG node_env=production
 ENV NODE_ENV=$node_env

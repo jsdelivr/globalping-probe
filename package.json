@@ -16,7 +16,7 @@
 		"config": "^3.3.12",
 		"config-mapper-env": "^3.0.1",
 		"execa": "^8.0.1",
-		"got": "^12.6.1",
+		"got": "^16.2.0",
 		"http2-wrapper": "^2.2.1",
 		"ip-regex": "^5.0.0",
 		"ipaddr.js": "^2.5.0",
@@ -43,7 +43,7 @@
 		"@types/config": "^3.3.5",
 		"@types/lodash": "^4.17.17",
 		"@types/mocha": "^10.0.10",
-		"@types/node": "^20.19.0",
+		"@types/node": "^22.20.7",
 		"@types/physical-cpu-count": "^2.0.2",
 		"@types/sinon": "^17.0.4",
 		"@types/stringify-object": "^4.0.5",
@@ -65,11 +65,6 @@
 		"ts-node": "^10.9.2",
 		"tsx": "^4.20.3",
 		"typescript": "^5.8.3"
-	},
-	"overrides": {
-		"got": {
-			"@szmarczak/http-timer": "5.0.1"
-		}
 	},
 	"scripts": {
 		"postinstall": "patch-package",
@@ -102,7 +97,7 @@
 		"*.{cjs,js,json,ts}": "eslint --cache --fix"
 	},
 	"engines": {
-		"node": "18 || 20 || 22 || 24 || 26"
+		"node": "22 || 24 || 26"
 	},
 	"allowScripts": {
 		"esbuild@0.25.4": true

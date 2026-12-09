@@ -29,7 +29,7 @@ import { run as runStatsAgent } from './lib/stats/client.js';
 import { updateProbeSettings } from './lib/probe-settings.js';
 import { initStatusManager } from './status-manager/status-manager.js';
 import { logAdoptionCode } from './lib/log-adoption-code.js';
-import { getAvailableDiskSpace, getTotalDiskSize, looksLikeV1HardwareDevice } from './lib/util.js';
+import { getAvailableDiskSpace, getDebianVersion, getTotalDiskSize, looksLikeV1HardwareDevice } from './lib/util.js';
 import { VERSION } from './constants.js';
 import { cachedDnsLookupOne } from './lib/dns.js';
 
@@ -37,10 +37,7 @@ dns.setDefaultResultOrder('ipv4first');
 
 // The default value (250 ms) is too low for clients that are far from our servers
 // See https://github.com/nodejs/node/issues/52216 for more details
-// Supported (but also needed) only since node v18.18.0
-if (net.setDefaultAutoSelectFamilyAttemptTimeout) {
-	net.setDefaultAutoSelectFamilyAttemptTimeout(1000);
-}
+net.setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 // Set the expected variables on HW probes with older firmware
 // https://github.com/jsdelivr/globalping-hwprobe/issues/27
@@ -97,6 +94,9 @@ function connect (workerId?: number) {
 		query: {
 			version: VERSION,
 			nodeVersion: process.version,
+			imageNodeVersion: process.env['NODE_VERSION'] && `v${process.env['NODE_VERSION']}`,
+			debianVersion: getDebianVersion(),
+			arch: process.arch,
 			totalMemory: Math.min(process.constrainedMemory?.() || Infinity, os.totalmem()),
 			totalDiskSize: getTotalDiskSize(),
 			availableDiskSpace: getAvailableDiskSpace(),
