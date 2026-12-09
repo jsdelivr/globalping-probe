@@ -2,7 +2,7 @@ import * as td from 'testdouble';
 import sinon from 'sinon';
 import nock from 'nock';
 import config from 'config';
-import { RequestError } from 'got';
+import got, { RequestError } from 'got';
 import { expect } from 'chai';
 import type { Socket } from 'socket.io-client';
 
@@ -99,25 +99,16 @@ describe('apiConnectAltIpsHandler', async () => {
 	});
 
 	it('should send alt ip request through valid addresses', async () => {
-		const reqs = [];
+		const post = sandbox.spy(got, 'post');
 
 		nock('https://api.globalping.io/v1')
-			.post('/alternative-ip').reply(200, function () {
-				reqs.push(this.req);
-				return { ip: '2.2.2.2', token: 'token-2.2.2.2' };
-			});
+			.post('/alternative-ip').reply(200, { ip: '2.2.2.2', token: 'token-2.2.2.2' });
 
 		nock('https://api.globalping.io/v1')
-			.post('/alternative-ip').reply(200, function () {
-				reqs.push(this.req);
-				return { ip: '3.3.3.3', token: 'token-3.3.3.3' };
-			});
+			.post('/alternative-ip').reply(200, { ip: '3.3.3.3', token: 'token-3.3.3.3' });
 
 		nock('https://api.globalping.io/v1')
-			.post('/alternative-ip').reply(200, function () {
-				reqs.push(this.req);
-				return { ip: '44::44:44', token: 'token-44::44:44' };
-			});
+			.post('/alternative-ip').reply(200, { ip: '44::44:44', token: 'token-44::44:44' });
 
 		const emit = sinon.stub();
 		const emitWithAck = sinon.stub().resolves({
@@ -127,10 +118,12 @@ describe('apiConnectAltIpsHandler', async () => {
 		const altIpsClient = new AltIpsClient({ volatile: { emit, emitWithAck } } as unknown as Socket, '1.1.1.1');
 		await altIpsClient.refreshAltIps();
 
-		expect(reqs.length).to.equal(3);
-		expect(reqs[0].options.localAddress).to.equal('1.0.1.0');
-		expect(reqs[1].options.localAddress).to.equal('172.31.43.80');
-		expect(reqs[2].options.localAddress).to.equal('2a05:d016:174:7b28:f47b:e6:3307:fab6');
+		expect(post.args.map(args => args[1]?.localAddress)).to.deep.equal([
+			'1.0.1.0',
+			'172.31.43.80',
+			'2a05:d016:174:7b28:f47b:e6:3307:fab6',
+		]);
+
 		expect(emitWithAck.callCount).to.equal(1);
 		expect(emitWithAck.firstCall.args[0]).to.equal('probe:alt-ips');
 
