@@ -546,6 +546,34 @@ describe(`.run() method`, () => {
 		expect(result.rawOutput).to.equal('HTTP/1.1 200\nContent-Type: text/html');
 	});
 
+	it('should report only the final response after informational headers', async () => {
+		mockHttpResponse([
+			'HTTP/1.1 103 Early Hints',
+			'Link: </style.css>; rel=preload; as=style',
+			'',
+			'HTTP/1.1 200 OK',
+			'Content-Length: 2',
+			'',
+			'OK',
+		]);
+
+		await new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http',
+			timeout: 5,
+			target: 'example.com',
+			inProgressUpdates: false,
+			protocol: 'HTTP',
+			request: { method: 'GET', path: '/', query: '' },
+			ipVersion: 4,
+		});
+
+		const result = mockedSocket.emit.lastCall.args[1].result;
+		expect(result.statusCode).to.equal(200);
+		expect(result.headers).to.deep.equal({ 'content-length': '2' });
+		expect(result.rawHeaders).to.equal('Content-Length: 2');
+		expect(result.rawBody).to.equal('OK');
+	});
+
 	it('should handle 404 error', async () => {
 		mockHttpResponse([
 			'HTTP/1.1 404 Not Found',
@@ -1188,8 +1216,8 @@ describe(`.run() method`, () => {
 	] as const) {
 		it(`should classify HTTP error code ${code} as ${expectedSource}`, async () => {
 			const error = Object.assign(new Error(code), { code });
-			sandbox.stub(Client.prototype, 'dispatch').callsFake(((_options: unknown, handler: { onError: (error: Error) => void }) => {
-				process.nextTick(() => handler.onError(error));
+			sandbox.stub(Client.prototype, 'dispatch').callsFake(((_options: unknown, handler: { onResponseError: (controller: null, error: Error) => void }) => {
+				process.nextTick(() => handler.onResponseError(null, error));
 				return true;
 			}) as any);
 
@@ -1545,6 +1573,37 @@ describe(`.run() method`, () => {
 			tls: null,
 			tcp: 0,
 		});
+	});
+
+	it('should preserve first-byte timing on a timeout after informational headers', async () => {
+		mockHttpsResponse([
+			'HTTP/1.1 103 Early Hints',
+			'Link: </style.css>; rel=preload; as=style',
+			'',
+			'',
+		], { endResponse: false });
+
+		const promise = new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http',
+			timeout: 5,
+			target: 'example.com',
+			inProgressUpdates: false,
+			protocol: 'HTTPS',
+			request: { method: 'GET', path: '/', query: '' },
+			ipVersion: 4,
+		});
+
+		await new Promise(resolve => process.nextTick(resolve));
+		await new Promise(resolve => process.nextTick(resolve));
+		sandbox.clock.tick(5_001);
+
+		await promise;
+
+		const result = mockedSocket.emit.lastCall.args[1].result;
+		expect(result.rawOutput).to.equal('Request timed out while downloading the response.');
+		expect(result.timings.firstByte).to.equal(5);
+		expect(result.statusCode).to.equal(null);
+		expect(result.headers).to.deep.equal({});
 	});
 
 	it('should report a timeout during response download and preserve completed timings', async () => {
