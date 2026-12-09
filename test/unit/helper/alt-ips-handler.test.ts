@@ -144,7 +144,7 @@ describe('apiConnectAltIpsHandler', async () => {
 	});
 
 	it('should fail with a request error if the API is not reachable', async () => {
-		sandbox.stub(config, 'get').callThrough().withArgs('api.httpHost').returns('http://127.0.0.1:1');
+		sandbox.stub(Object.getPrototypeOf(config) as typeof config, 'get').callThrough().withArgs('api.httpHost').returns('http://127.0.0.1:1');
 
 		const altIpsClient = new AltIpsClient({} as unknown as Socket, '1.1.1.1');
 		const error = await altIpsClient['getAltIpToken']('127.0.0.1').catch((error: unknown) => error);
