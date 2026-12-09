@@ -1,9 +1,9 @@
 import Joi from 'joi';
 import _ from 'lodash';
 import type { Socket } from 'socket.io-client';
-import { execa, type ExecaChildProcess } from 'execa';
+import { execa } from 'execa';
 import type { CommandInterface, FailureSource, TestStatus } from '../types.js';
-import { isExecaError } from '../helper/execa-error-check.js';
+import { getExecaStdout, isExecaError } from '../helper/execa-error-check.js';
 import { ProgressBuffer } from '../helper/progress-buffer.js';
 import { joiValidateIp } from '../lib/ip.js';
 import { scopedLogger } from '../lib/logger.js';
@@ -138,7 +138,7 @@ export const argBuilder = (options: PingOptions, commandOptions: PingCommandOpti
 	return args;
 };
 
-export const pingCmd = (options: PingOptions, commandOptions: PingCommandOptions = {}): ExecaChildProcess => {
+export const pingCmd = (options: PingOptions, commandOptions: PingCommandOptions = {}) => {
 	const args = argBuilder(options, commandOptions);
 	return execa('unbuffer', [ 'ping', ...args ], { timeout: commandOptions.processTimeout ?? getProcessTimeout(options.timeout) });
 };
@@ -225,7 +225,7 @@ export class PingCommand implements CommandInterface<PingOptions> {
 			result = { status: 'failed', failureSource: 'internal', rawOutput: 'Test failed. Please try again.', resolvedAddress: cmdOptions.target };
 
 			if (isExecaError(error)) {
-				const stdout = error.stdout.toString();
+				const stdout = getExecaStdout(error);
 				result = toResult(stdout);
 
 				result.failureSource = classifyIcmpFailure(

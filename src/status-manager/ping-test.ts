@@ -1,9 +1,8 @@
 import config from 'config';
-import type { ExecaChildProcess, ExecaError } from 'execa';
 import type { Socket } from 'socket.io-client';
 import parse from '../command/handlers/ping/parse.js';
 import type { IpFamily } from '../lib/dns.js';
-import type { PingOptions } from '../command/ping-command.js';
+import type { pingCmd as runPing } from '../command/ping-command.js';
 import { isExecaError } from '../helper/execa-error-check.js';
 import { scopedLogger } from '../lib/logger.js';
 
@@ -18,7 +17,7 @@ export class PingTest {
 	constructor (
 		private readonly updateStatus: (status: 'ping-test-failed', value: boolean) => void,
 		private readonly socket: Socket,
-		private readonly pingCmd: (options: PingOptions) => ExecaChildProcess,
+		private readonly pingCmd: typeof runPing,
 	) {}
 
 	public async start () {
@@ -62,7 +61,7 @@ export class PingTest {
 		const packets = config.get<number>('status.numberOfPackets');
 		const apiTarget = new URL(config.get<string>('api.httpHost')).hostname;
 		const targets = [ apiTarget, apiTarget, apiTarget ];
-		const rejectedResults: Array<{ target: string; reason: ExecaError }> = [];
+		const rejectedResults: Array<{ target: string; reason: unknown }> = [];
 		const successfulResults: Array<{ target: string }> = [];
 		const unSuccessfulResults: Array<{ target: string; result: ReturnType<typeof parse> }> = [];
 
@@ -88,7 +87,7 @@ export class PingTest {
 						unSuccessfulResults.push({ target, result: parsed });
 					}
 				} else {
-					rejectedResults.push({ target, reason: reason as ExecaError });
+					rejectedResults.push({ target, reason });
 				}
 			}
 		}
@@ -97,11 +96,11 @@ export class PingTest {
 		const testPassText = isPassingTest ? `. IPv${ipVersion} tests pass` : '';
 
 		rejectedResults.forEach(({ reason }) => {
-			if (!reason.exitCode) {
+			if (!isExecaError(reason) || !reason.exitCode) {
 				logger.warn(`IPv${ipVersion} ping test unsuccessful${testPassText}:`, reason);
 			} else {
-				const output = (reason).stdout || (reason).stderr || '';
-				logger.warn(`IPv${ipVersion} ping test unsuccessful: ${output}${testPassText}.`);
+				const output = reason.stdout || reason.stderr || '';
+				logger.warn(`IPv${ipVersion} ping test unsuccessful: ${output.toString()}${testPassText}.`);
 			}
 		});
 
@@ -126,7 +125,7 @@ let pingTest: PingTest;
 export const initPingTest = (
 	updateStatus: (status: 'ping-test-failed', value: boolean) => void,
 	socket: Socket,
-	pingCmd: (options: PingOptions) => ExecaChildProcess,
+	pingCmd: typeof runPing,
 ) => {
 	pingTest = new PingTest(updateStatus, socket, pingCmd);
 	return pingTest;

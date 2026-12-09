@@ -1,7 +1,7 @@
 import * as sinon from 'sinon';
 import { expect } from 'chai';
 import { Socket } from 'socket.io-client';
-import { type ExecaError, execaSync } from 'execa';
+import { ExecaError, execaSync } from 'execa';
 import { chunkObjectStream, chunkOutput, getCmdMock, getCmdMockResult, getExecaMock } from '../../utils.js';
 import { toRawTcpOutput } from '../../../src/command/handlers/ping/tcp-ping.js';
 import {
@@ -857,9 +857,7 @@ describe('ping command executor', () => {
 				ipVersion: 4 as const,
 			};
 			const runPromise = ping.runIcmp((): any => mockedCmd, mockedSocket as any, 'measurement', 'test', options);
-			const timeoutError = new Error('Timeout') as ExecaError;
-			timeoutError.stderr = '';
-			timeoutError.stdout = '';
+			const timeoutError = new ExecaError('Timeout');
 			timeoutError.timedOut = true;
 			mockedCmd.reject(timeoutError);
 

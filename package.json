@@ -15,7 +15,7 @@
 		"@sindresorhus/is": "^8.1.0",
 		"config": "^3.3.12",
 		"config-mapper-env": "^3.0.2",
-		"execa": "^8.0.1",
+		"execa": "^10.2.1",
 		"got": "^16.2.0",
 		"http2-wrapper": "^2.2.4",
 		"ip-regex": "^5.0.0",
@@ -61,7 +61,7 @@
 		"semantic-release": "^24.2.9",
 		"sinon": "^22.1.0",
 		"stringify-object": "^7.0.0",
-		"testdouble": "^3.23.0",
+		"testdouble": "^4.0.0",
 		"ts-node": "^10.9.2",
 		"tsx": "^4.23.15",
 		"typescript": "^6.0.3"
@@ -100,6 +100,6 @@
 		"node": "22 || 24 || 26"
 	},
 	"allowScripts": {
-		"esbuild@0.25.4": true
+		"esbuild@0.28.2": true
 	}
 }

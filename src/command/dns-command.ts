@@ -1,9 +1,9 @@
 import Joi from 'joi';
 import type { Socket } from 'socket.io-client';
-import { execa, type ExecaChildProcess } from 'execa';
+import { execa } from 'execa';
 import tldts from 'tldts';
 import type { CommandInterface, FailureSource } from '../types.js';
-import { isExecaError } from '../helper/execa-error-check.js';
+import { getExecaStdout, isExecaError } from '../helper/execa-error-check.js';
 import { byLine } from '../lib/by-line.js';
 import { isIP } from 'node:net';
 import { isIpPrivate, normalizeIp } from '../lib/ip.js';
@@ -123,7 +123,7 @@ export const argBuilder = (options: DnsOptions): string[] => {
 	return args;
 };
 
-export const dnsCmd = (options: DnsOptions): ExecaChildProcess => {
+export const dnsCmd = (options: DnsOptions) => {
 	const args = argBuilder(options);
 	return execa('unbuffer', [ 'dig', ...args ], { timeout: getProcessTimeout(options.timeout) });
 };
@@ -193,16 +193,18 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 			result = this.failIfIncomplete(parsedResult);
 		} catch (error: unknown) {
 			let output = 'Test failed. Please try again.';
+			const execaError = isExecaError(error) ? error : undefined;
+			const stdout = execaError ? getExecaStdout(execaError) : '';
 
 			if (isExposed(error)) {
 				output = error.message;
-			} else if (isExecaError(error) && error.timedOut) {
-				output = this.rewrite(error.stdout.toString(), cmdOptions.trace).trim();
+			} else if (execaError?.timedOut) {
+				output = this.rewrite(stdout, cmdOptions.trace).trim();
 				output += `${output ? '\n\n' : ''}The measurement command timed out.`;
-			} else if (isExecaError(error) && error.stdout.toString().length > 0) {
-				output = this.rewrite(error.stdout.toString(), cmdOptions.trace);
-			} else if (isExecaError(error)) {
-				logger.error(error.shortMessage);
+			} else if (stdout) {
+				output = this.rewrite(stdout, cmdOptions.trace);
+			} else if (execaError) {
+				logger.error(execaError.shortMessage);
 			} else {
 				logger.error(error);
 			}
@@ -230,7 +232,7 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 		return out;
 	}
 
-	private validatePartialResult (parsedResult: Error | DnsParseResponseClassic | DnsParseResponseTrace, cmd: ExecaChildProcess, options: DnsOptions): boolean {
+	private validatePartialResult (parsedResult: Error | DnsParseResponseClassic | DnsParseResponseTrace, cmd: ReturnType<typeof dnsCmd>, options: DnsOptions): boolean {
 		if (parsedResult instanceof Error) {
 			return parsedResult.message.includes('connection refused');
 		}

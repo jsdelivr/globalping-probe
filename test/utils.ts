@@ -12,7 +12,7 @@ import { SinonSandboxConfig, SinonStubbedInstance } from 'sinon';
 import stringifyObject from 'stringify-object';
 import wrapItPlugin from './plugins/wrap-it/index.js';
 
-import type { ExecaChildProcess } from 'execa';
+import type { pingCmd } from '../src/command/ping-command.js';
 import type { CommandInterface } from '../src/types.js';
 import type { Socket } from 'socket.io-client';
 
@@ -55,7 +55,7 @@ export const getExecaMock = () => {
 	const execaMock = new Promise((resolve, reject) => {
 		res = resolve;
 		rej = reject;
-	}) as ExecaMock & ExecaChildProcess;
+	}) as ExecaMock & ReturnType<typeof pingCmd>;
 
 	execaMock.resolve = res;
 

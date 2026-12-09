@@ -2,9 +2,9 @@ import { isIP } from 'node:net';
 import _ from 'lodash';
 import Joi from 'joi';
 import type { Socket } from 'socket.io-client';
-import { execa, type ExecaChildProcess } from 'execa';
+import { execa } from 'execa';
 import type { CommandInterface, FailureSource } from '../types.js';
-import { isExecaError } from '../helper/execa-error-check.js';
+import { getExecaStdout, isExecaError } from '../helper/execa-error-check.js';
 import { ProgressBuffer } from '../helper/progress-buffer.js';
 import { ipEquals, joiValidateIp, isIpPrivate, normalizeIp } from '../lib/ip.js';
 import { scopedLogger } from '../lib/logger.js';
@@ -190,7 +190,7 @@ export const argBuilder = (options: TraceOptions): string[] => {
 	return args;
 };
 
-export const traceCmd = (options: TraceOptions, processTimeout = getProcessTimeout(options.timeout)): ExecaChildProcess => {
+export const traceCmd = (options: TraceOptions, processTimeout = getProcessTimeout(options.timeout)) => {
 	const args = argBuilder(options);
 	return execa('unbuffer', [ 'traceroute', ...args ], { timeout: processTimeout });
 };
@@ -291,7 +291,7 @@ export class TracerouteCommand implements CommandInterface<TraceOptions> {
 			let failureSource: FailureSource;
 
 			if (isExecaError(error)) {
-				output = error.stdout.toString();
+				output = getExecaStdout(error);
 				const parsed = this.parse(output.trim());
 
 				if (target) {

@@ -1,6 +1,5 @@
-import type { ExecaChildProcess } from 'execa';
 import type { Socket } from 'socket.io-client';
-import type { PingCommandOptions, PingOptions } from '../command/ping-command.js';
+import type { PingOptions, pingCmd as runPing } from '../command/ping-command.js';
 import { hasRequired } from '../lib/dependencies.js';
 import { initDisconnectTest } from './disconnect-test.js';
 import { initIcmpTcpTest } from './icmp-tcp-test.js';
@@ -26,7 +25,7 @@ export class StatusManager {
 
 	constructor (
 		private readonly socket: Socket,
-		pingCmd: (options: PingOptions, commandOptions?: PingCommandOptions) => ExecaChildProcess,
+		pingCmd: typeof runPing,
 	) {
 		const statusPingCmd = (options: PingOptions) => pingCmd(options, { interval: 1 });
 		this.pingTest = initPingTest(this.updateStatus.bind(this), socket, statusPingCmd);
@@ -102,7 +101,7 @@ export class StatusManager {
 
 let statusManager: StatusManager;
 
-export const initStatusManager = (socket: Socket, pingCmd: (options: PingOptions, commandOptions?: PingCommandOptions) => ExecaChildProcess) => {
+export const initStatusManager = (socket: Socket, pingCmd: typeof runPing) => {
 	statusManager = new StatusManager(socket, pingCmd);
 	return statusManager;
 };
