@@ -1,11 +1,22 @@
 {
 	"extends": "../tsconfig.json",
 	"compilerOptions": {
+		"rootDir": "..",
+		"types": [
+			"node",
+			"mocha"
+		],
 		"exactOptionalPropertyTypes": false,
 		"noImplicitReturns": false,
 		"strict": false
 	},
+	"ts-node": {
+		"files": true
+	},
 	"include": [
 		"**/*"
+	],
+	"exclude": [
+		"e2e/globalping"
 	]
 }

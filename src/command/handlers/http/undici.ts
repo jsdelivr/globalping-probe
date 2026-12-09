@@ -438,11 +438,12 @@ export class HttpHandler {
 
 					for (const [ key, value ] of truncatedPairs.headers) {
 						const lowKey = key.toLowerCase();
+						const previous = this.result.headers[lowKey];
 
-						if (this.result.headers[lowKey] && Array.isArray(this.result.headers[lowKey])) {
-							this.result.headers[lowKey].push(value);
-						} else if (this.result.headers[lowKey]) {
-							this.result.headers[lowKey] = [ this.result.headers[lowKey] as unknown as string, value ];
+						if (Array.isArray(previous)) {
+							previous.push(value);
+						} else if (previous) {
+							this.result.headers[lowKey] = [ previous, value ];
 						} else {
 							this.result.headers[lowKey] = value;
 						}

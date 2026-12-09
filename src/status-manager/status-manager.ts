@@ -14,12 +14,12 @@ export class StatusManager {
 		'too-many-disconnects': boolean;
 		'sigterm': boolean;
 	} = {
-			'unbuffer-missing': false,
-			'ping-test-failed': null,
-			'icmp-tcp-test-failed': null,
-			'too-many-disconnects': false,
-			'sigterm': false,
-		};
+		'unbuffer-missing': false,
+		'ping-test-failed': null,
+		'icmp-tcp-test-failed': null,
+		'too-many-disconnects': false,
+		'sigterm': false,
+	};
 
 	private readonly pingTest;
 	private readonly icmpTcpTest;

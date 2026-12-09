@@ -141,7 +141,7 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 		const { value: cmdOptions } = validationResult;
 		const buffer = new ProgressBuffer(socket, testId, measurementId, 'diff');
 		let isResultPrivate = false;
-		let result: Partial<DnsParseResponseClassic | DnsParseResponseTrace> = {};
+		let result: Partial<DnsParseResponseClassic | DnsParseResponseTrace>;
 
 		const cmd = this.cmd(cmdOptions);
 
@@ -150,7 +150,7 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 			byLine(cmd.stdout, (data: string) => {
 				pStdout.push(data);
 
-				let output = '';
+				let output: string;
 
 				try {
 					output = this.rewrite(pStdout.join(''), cmdOptions.trace);
@@ -245,14 +245,14 @@ export class DnsCommand implements CommandInterface<DnsOptions> {
 
 	private toJsonOutput (result: Partial<DnsParseResponseClassic | DnsParseResponseTrace>, trace: boolean): DnsParseResponseJson {
 		if (trace) {
-			return TraceDigParser.toJsonOutput(result as Partial<DnsParseResponseTrace>);
+			return TraceDigParser.toJsonOutput(result);
 		}
 
-		return ClassicDigParser.toJsonOutput(result as Partial<DnsParseResponseClassic>);
+		return ClassicDigParser.toJsonOutput(result);
 	}
 
 	private hasResultPrivateIp (result: DnsParseResponseClassic | DnsParseResponseTrace, target: string): boolean {
-		let privateResults = [];
+		let privateResults;
 
 		if (isTrace(result)) {
 			privateResults = result.hops
