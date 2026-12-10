@@ -4,9 +4,9 @@ const releaseNoteTypes = [
 	{ type: 'fix', section: 'Bug Fixes' },
 	{ type: 'perf', section: 'Performance Improvements' },
 	{ type: 'revert', section: 'Reverts' },
+	{ type: 'chore', section: 'Maintenance' },
 	{ type: 'docs', section: 'Documentation', effect: 'hidden' },
 	{ type: 'style', section: 'Styles', effect: 'hidden' },
-	{ type: 'chore', section: 'Miscellaneous Chores', effect: 'hidden' },
 	{ type: 'refactor', section: 'Code Refactoring', effect: 'hidden' },
 	{ type: 'test', section: 'Tests', effect: 'hidden' },
 	{ type: 'build', section: 'Build System', effect: 'hidden' },
@@ -20,6 +20,8 @@ module.exports = {
 	plugins: [
 		[ '@semantic-release/commit-analyzer', {
 			releaseRules: [
+				{ breaking: true, release: 'major' },
+				{ type: 'chore', release: 'patch' },
 				{ type: 'misc', release: 'patch' },
 			],
 		}],
