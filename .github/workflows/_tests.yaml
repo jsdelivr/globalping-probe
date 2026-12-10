@@ -126,19 +126,23 @@ jobs:
         run: tail -n 200 ~/.npm/_logs/*.log
 
   commpattest:
-    name: Run compat tests (${{ matrix.node-version }}.x)
+    name: Run compat tests (${{ matrix.node-version }}.x${{ matrix.debian == 'bookworm' && ', bookworm' || '' }})
     runs-on: ubuntu-latest
-    container: node:${{ matrix.node-version }}-slim
+    container: node:${{ matrix.node-version }}-${{ matrix.debian }}-slim
     strategy:
       matrix:
         node-version: [ 22, 24, 26 ]
+        debian: [ trixie ]
+        include:
+          - node-version: 22
+            debian: bookworm
       fail-fast: false
 
     steps:
       - name: Install command-line tools
         run: |
           apt-get update
-          apt-get install --no-install-recommends -y git ca-certificates expect iputils-ping traceroute dnsutils mtr-tiny
+          apt-get install --no-install-recommends -y git ca-certificates expect iputils-ping traceroute bind9-dnsutils libcap2-bin mtr-tiny
       - uses: actions/checkout@v7
       - name: Install dependencies
         run: npm ci
@@ -147,7 +151,7 @@ jobs:
           cat /etc/os-release
           node --version
           npm --version
-          dpkg-query --show --showformat='${Package} ${Version}\n' ca-certificates expect iputils-ping traceroute dnsutils bind9-dnsutils mtr-tiny
+          dpkg-query --show --showformat='${Package} ${Version}\n' ca-certificates expect iputils-ping traceroute bind9-dnsutils mtr-tiny
           expect -v
           ping -V
           traceroute --version

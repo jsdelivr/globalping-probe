@@ -1,6 +1,6 @@
 FROM node:22.24.0-bookworm-slim AS base-arm
-FROM node:26.15.0-bookworm-slim AS base-arm64
-FROM node:26.15.0-bookworm-slim AS base-amd64
+FROM node:26.15.0-trixie-slim AS base-arm64
+FROM node:26.15.0-trixie-slim AS base-amd64
 
 FROM base-${TARGETARCH} AS builder
 
@@ -22,7 +22,7 @@ WORKDIR /app
 
 COPY --from=builder /app/package.json /app/package-lock.json /app/
 
-RUN apt-get update -y && apt-get install --no-install-recommends -y expect ca-certificates iputils-ping traceroute dnsutils jq tini mtr-tiny curl \
+RUN apt-get update -y && apt-get install --no-install-recommends -y expect ca-certificates iputils-ping traceroute bind9-dnsutils jq tini libcap2-bin mtr-tiny curl \
     && apt-get clean && apt-get autoremove -y \
     && cd /app && npm install --omit=dev --omit=optional \
     && rm -rf /var/lib/apt /var/lib/dpkg /var/lib/cache /var/lib/log \
