@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { getAvailableDiskSpace, looksLikeV1HardwareDevice } from './lib/util.js';
 
 // Node.js has no 32-bit ARM builds since v24.
-const WANTED_VERSION = process.arch === 'arm' ? 'v22.23.5' : 'v26.14.0';
+const WANTED_VERSION = process.arch === 'arm' ? 'v22.24.0' : 'v26.15.0';
 const MIN_NODE_UPDATE_MEMORY = 250 * 1e6;
 const MIN_NODE_UPDATE_DISK_SPACE_MB = 1000;
 const dirname = path.dirname(fileURLToPath(import.meta.url));

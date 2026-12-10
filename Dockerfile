@@ -1,6 +1,6 @@
-FROM node:22.23.5-bookworm-slim AS base-arm
-FROM node:26.14.0-bookworm-slim AS base-arm64
-FROM node:26.14.0-bookworm-slim AS base-amd64
+FROM node:22.24.0-bookworm-slim AS base-arm
+FROM node:26.15.0-bookworm-slim AS base-arm64
+FROM node:26.15.0-bookworm-slim AS base-amd64
 
 FROM base-${TARGETARCH} AS builder
 
