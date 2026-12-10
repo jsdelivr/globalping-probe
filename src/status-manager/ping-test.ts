@@ -2,7 +2,7 @@ import config from 'config';
 import type { Socket } from 'socket.io-client';
 import parse from '../command/handlers/ping/parse.js';
 import type { IpFamily } from '../lib/dns.js';
-import type { pingCmd as runPing } from '../command/ping-command.js';
+import type { PingOptions, pingCmd as runPing } from '../command/ping-command.js';
 import { isExecaError } from '../helper/execa-error-check.js';
 import { scopedLogger } from '../lib/logger.js';
 
@@ -17,7 +17,7 @@ export class PingTest {
 	constructor (
 		private readonly updateStatus: (status: 'ping-test-failed', value: boolean) => void,
 		private readonly socket: Socket,
-		private readonly pingCmd: typeof runPing,
+		private readonly pingCmd: (options: PingOptions) => ReturnType<typeof runPing>,
 	) {}
 
 	public async start () {
@@ -125,7 +125,7 @@ let pingTest: PingTest;
 export const initPingTest = (
 	updateStatus: (status: 'ping-test-failed', value: boolean) => void,
 	socket: Socket,
-	pingCmd: typeof runPing,
+	pingCmd: (options: PingOptions) => ReturnType<typeof runPing>,
 ) => {
 	pingTest = new PingTest(updateStatus, socket, pingCmd);
 	return pingTest;

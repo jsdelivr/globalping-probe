@@ -857,7 +857,7 @@ describe('ping command executor', () => {
 				ipVersion: 4 as const,
 			};
 			const runPromise = ping.runIcmp((): any => mockedCmd, mockedSocket as any, 'measurement', 'test', options);
-			const timeoutError = new ExecaError('Timeout');
+			const timeoutError = new ExecaError();
 			timeoutError.timedOut = true;
 			mockedCmd.reject(timeoutError);
 

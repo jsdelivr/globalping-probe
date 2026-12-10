@@ -2,7 +2,7 @@ import * as td from 'testdouble';
 import sinon from 'sinon';
 import nock from 'nock';
 import config from 'config';
-import got, { RequestError } from 'got';
+import got, { type OptionsInit, RequestError } from 'got';
 import { expect } from 'chai';
 import type { Socket } from 'socket.io-client';
 
@@ -99,7 +99,8 @@ describe('apiConnectAltIpsHandler', async () => {
 	});
 
 	it('should send alt ip request through valid addresses', async () => {
-		const post = sandbox.spy(got, 'post');
+		const client: { post: (url: string, options: OptionsInit) => Promise<unknown> } = got;
+		const post = sandbox.spy(client, 'post');
 
 		nock('https://api.globalping.io/v1')
 			.post('/alternative-ip').reply(200, { ip: '2.2.2.2', token: 'token-2.2.2.2' });

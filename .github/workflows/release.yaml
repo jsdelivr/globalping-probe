@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Install git :)
-        run: apt update && apt install -y git
+        run: apt update && apt install -y git libatomic1
 
       - uses: actions/checkout@v7
         with:
