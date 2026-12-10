@@ -1,4 +1,5 @@
 import net from 'node:net';
+import nock from 'nock';
 import { expect } from 'chai';
 import * as sinon from 'sinon';
 import * as td from 'testdouble';
@@ -85,6 +86,7 @@ describe('tcp-ping', () => {
 	const INTERVAL = 20;
 
 	const allTestsSandbox = sinon.createSandbox();
+	let nockWasActive = false;
 
 	// Ports for different server types
 	let openPort: number;
@@ -112,6 +114,13 @@ describe('tcp-ping', () => {
 
 
 	before(async () => {
+		// Nock 15 can notify TCP sockets of a connection before the real handshake.
+		nockWasActive = nock.isActive();
+
+		if (nockWasActive) {
+			nock.restore();
+		}
+
 		openPort = await serverFactory.createServer();
 		refusedPort = await serverFactory.createRefusedPort();
 		sandbox = sinon.createSandbox();
@@ -148,9 +157,16 @@ describe('tcp-ping', () => {
 	});
 
 	after(async () => {
-		await serverFactory.stopAllServers();
-		allTestsSandbox.restore();
-		td.reset();
+		try {
+			allTestsSandbox.restore();
+			td.reset();
+		} finally {
+			if (nockWasActive) {
+				nock.activate();
+			}
+
+			await serverFactory.stopAllServers();
+		}
 	});
 
 	describe('tcpPingSingle', () => {

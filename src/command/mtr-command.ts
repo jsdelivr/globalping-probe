@@ -1,12 +1,12 @@
 import { isIP } from 'node:net';
 import Joi from 'joi';
 import type { Socket } from 'socket.io-client';
-import { execa, type ExecaChildProcess } from 'execa';
+import { execa } from 'execa';
 import type { CommandInterface, FailureSource } from '../types.js';
 import { byLine } from '../lib/by-line.js';
 import { ipEquals, joiValidateIp, normalizeIp } from '../lib/ip.js';
 import { cachedDnsLookupOne, type IpFamily } from '../lib/dns.js';
-import { isExecaError } from '../helper/execa-error-check.js';
+import { getExecaStdout, isExecaError } from '../helper/execa-error-check.js';
 import { ProgressBuffer } from '../helper/progress-buffer.js';
 import { getFailureSource, isExposed } from '../lib/internal-error.js';
 import { scopedLogger } from '../lib/logger.js';
@@ -81,7 +81,7 @@ export const argBuilder = (options: MtrOptions): string[] => {
 	return args;
 };
 
-export const mtrCmd = (options: MtrOptions, processTimeout = getProcessTimeout(options.timeout)): ExecaChildProcess => {
+export const mtrCmd = (options: MtrOptions, processTimeout = getProcessTimeout(options.timeout)) => {
 	const args = argBuilder(options);
 	return execa('unbuffer', [ 'mtr', ...args ], { timeout: processTimeout });
 };
@@ -101,7 +101,7 @@ export class MtrCommand implements CommandInterface<MtrOptions> {
 		const deadline = createMeasurementDeadline(cmdOptions.timeout);
 		const { dnsHeadroom } = getMtrBudget(cmdOptions.packets, cmdOptions.timeout);
 		let result: ResultType = getResultInitState();
-		let cmd: ExecaChildProcess | undefined;
+		let cmd: ReturnType<typeof mtrCmd> | undefined;
 		let target: ResolvedCommandTarget | undefined;
 
 		try {
@@ -162,7 +162,7 @@ export class MtrCommand implements CommandInterface<MtrOptions> {
 
 			if (isExecaError(error) && error.timedOut) {
 				try {
-					const hops = MtrParser.rawParse(error.stdout.toString(), true, target?.address);
+					const hops = MtrParser.rawParse(getExecaStdout(error), true, target?.address);
 					const lastHop = hops.at(-1);
 					const targetResponded = lastHop?.resolvedAddress && target && ipEquals(lastHop.resolvedAddress, target.address) && lastHop.timings.length > 0;
 
@@ -175,7 +175,7 @@ export class MtrCommand implements CommandInterface<MtrOptions> {
 			result.failureSource = getFailureSource(error, failureSourceFallback);
 
 			if (isExecaError(error)) {
-				result.rawOutput = error.stdout.toString().trim();
+				result.rawOutput = getExecaStdout(error).trim();
 
 				if (error.timedOut) {
 					result.rawOutput += `${result.rawOutput ? '\n\n' : ''}The measurement command timed out.`;

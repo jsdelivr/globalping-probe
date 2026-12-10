@@ -1,0 +1,13 @@
+diff --git a/node_modules/quibble/lib/loader-helpers.js b/node_modules/quibble/lib/loader-helpers.js
+index 317c22d..8b08f6d 100644
+--- a/node_modules/quibble/lib/loader-helpers.js
++++ b/node_modules/quibble/lib/loader-helpers.js
+@@ -196,7 +196,7 @@
+   const url = normalizeUrl(nextUrl)
+   const quibbledUrl = addQueryToUrl(url, '__quibble', plan.stubModuleGeneration)
+ 
+-  if (url.startsWith('node:') && !getStubsInfo(state, quibbledUrl)) {
++  if ((url.startsWith('node:') || url.includes('node_modules')) && !getStubsInfo(state, quibbledUrl)) {
+     return { ...ctx, url } // It's allowed to change ctx for a builtin (but unlikely)
+   }
+ 

@@ -141,7 +141,7 @@ const waitForRecords = async (promise: Promise<string[]>, signal?: AbortSignal):
 	}
 
 	const pending = Symbol('pending');
-	const result = await Promise.race([ promise, pending ] as const);
+	const result = await Promise.race([ promise, Promise.resolve<typeof pending>(pending) ]);
 
 	if (result !== pending) {
 		return result;
