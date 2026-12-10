@@ -1113,15 +1113,19 @@ describe(`.run() method`, () => {
 		expect(result.tls).to.equal(null);
 	});
 
-	for (const failure of [ 'reset', 'decompression' ]) {
-		it(`should preserve only the resolved IP and timings after a response ${failure} error`, async () => {
-			const { tlsSocket } = mockHttpsResponse([
-				'HTTP/1.1 200 OK',
+	for (const failure of [ 'reset', 'decompression', 'length mismatch' ]) {
+		it(`should preserve response metadata after a response ${failure} error`, async () => {
+			const headers = [
 				'Content-Length: 10',
 				...(failure === 'decompression' ? [ 'Content-Encoding: gzip' ] : []),
+				...(failure === 'length mismatch' ? [ 'Connection: close' ] : []),
+			];
+			const { tlsSocket } = mockHttpsResponse([
+				'HTTP/1.1 200 OK',
+				...headers,
 				'',
 				'bad body',
-			], { endResponse: false });
+			], { endResponse: failure === 'length mismatch' });
 
 			const promise = new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
 				type: 'http',
@@ -1146,12 +1150,25 @@ describe(`.run() method`, () => {
 			expect(result.failureSource).to.equal('target');
 			expect(result.resolvedAddress).to.equal('93.184.216.34');
 			expect(result.timings).to.deep.equal({ total: 35, dns: 0, tcp: 10, tls: 20, firstByte: 5, download: null });
-			expect(result.headers).to.deep.equal({});
-			expect(result.rawHeaders).to.equal(null);
+
+			expect(result.headers).to.deep.equal({
+				'content-length': '10',
+				...(failure === 'decompression' && { 'content-encoding': 'gzip' }),
+				...(failure === 'length mismatch' && { connection: 'close' }),
+			});
+
+			expect(result.rawHeaders).to.equal(headers.join('\n'));
 			expect(result.rawBody).to.equal(null);
-			expect(result.statusCode).to.equal(null);
-			expect(result.statusCodeName).to.equal(null);
-			expect(result.tls).to.equal(null);
+
+			expect(result.rawOutput).to.equal({
+				'reset': 'Connection reset',
+				'decompression': 'incorrect header check',
+				'length mismatch': 'Response body length does not match content-length header',
+			}[failure]);
+
+			expect(result.statusCode).to.equal(200);
+			expect(result.statusCodeName).to.equal('OK');
+			expect(result.tls).to.include({ protocol: 'TLSv1.3' });
 		});
 	}
 

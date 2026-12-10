@@ -609,7 +609,7 @@ export class HttpHandler {
 
 		this.done = true;
 
-		if (preserveCompletedState) {
+		if (preserveCompletedState || this.result.statusCode !== null) {
 			this.result.rawBody = '';
 		} else {
 			Object.assign(this.result, this.getInitialResult(this.result.resolvedAddress));
