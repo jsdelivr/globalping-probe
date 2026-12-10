@@ -1,9 +1,8 @@
 import config from 'config';
 import type { Socket } from 'socket.io-client';
-import type { ExecaChildProcess } from 'execa';
 import parse from '../command/handlers/ping/parse.js';
 import { tcpPing } from '../command/handlers/ping/tcp-ping.js';
-import type { PingOptions } from '../command/ping-command.js';
+import type { PingOptions, pingCmd as runPing } from '../command/ping-command.js';
 import { getPingBudget } from '../helper/timeout.js';
 import { resolveCommandTarget, type CommandTargetLookup } from '../helper/resolve-command-target.js';
 import { cachedDnsLookupOne } from '../lib/dns.js';
@@ -21,7 +20,7 @@ export class IcmpTcpTest {
 	constructor (
 		private readonly updateStatus: (status: 'icmp-tcp-test-failed', value: boolean) => void,
 		socket: Socket,
-		private readonly pingCmd: (options: PingOptions) => ExecaChildProcess,
+		private readonly pingCmd: (options: PingOptions) => ReturnType<typeof runPing>,
 		private readonly runTcpPing: typeof tcpPing,
 		private readonly lookup: CommandTargetLookup = cachedDnsLookupOne,
 	) {
@@ -157,7 +156,7 @@ let icmpTcpTest: IcmpTcpTest;
 export const initIcmpTcpTest = (
 	updateStatus: (status: 'icmp-tcp-test-failed', value: boolean) => void,
 	socket: Socket,
-	pingCmd: (options: PingOptions) => ExecaChildProcess,
+	pingCmd: (options: PingOptions) => ReturnType<typeof runPing>,
 	runTcpPing: typeof tcpPing = tcpPing,
 	lookup: CommandTargetLookup = cachedDnsLookupOne,
 ) => {

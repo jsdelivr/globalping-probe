@@ -3,7 +3,6 @@ import type { LookupFunction } from 'node:net';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { performance } from 'node:perf_hooks';
-import type { Dispatcher } from 'undici';
 import { Client } from 'undici';
 import type { buildConnector } from 'undici';
 import _ from 'lodash';
@@ -402,7 +401,7 @@ export class HttpHandler {
 
 		this.undiciClient.dispatch({
 			path: this.requestTarget,
-			method: this.options.request.method as Dispatcher.HttpMethod,
+			method: this.options.request.method,
 			headers: {
 				...lowerCaseKeys({
 					'Accept-Encoding': `gzip, deflate, br`,
@@ -413,20 +412,26 @@ export class HttpHandler {
 				'connection': 'close',
 			},
 		}, {
-			onConnect: () => {},
-			onError: (err: Error) => this.handleError(err, 'target'),
-			onHeaders: (statusCode, headers, _resume, statusText) => {
+			onRequestStart: () => {},
+			onResponseError: (_controller, err) => this.handleError(err, 'target'),
+			onResponseStart: (controller, statusCode, responseHeaders, statusText) => {
 				this.timings.firstByte = elapsedSince(this.timings.start!) - (this.timings.dns ?? 0) - (this.timings.tcp ?? 0) - (this.timings.tls ?? 0);
-				this.result.statusCode = statusCode;
-				this.result.statusCodeName = statusText;
 				requestState.phase = 'download';
 
+				if (statusCode < 200) {
+					return;
+				}
+
+				this.result.statusCode = statusCode;
+				this.result.statusCodeName = statusText ?? null;
+
 				const rawHeaderPairs = [];
+				const headers = controller.rawHeaders ?? responseHeaders;
 
 				if (headers) {
 					const entries: [string, string][] = Array.isArray(headers)
 						// HTTP/1.x: headers is a flat [name, value, name, value, ...] array.
-						? _.chunk(headers as string[], 2).map(([ k, v ]) => [ String(k), String(v) ])
+						? _.chunk<string | Buffer>(headers, 2).map(([ k, v ]) => [ String(k), String(v) ])
 						// HTTP/2: headers is a { name: value } object.
 						: _.toPairs(headers).map(([ k, v ]) => [ k, String(v) ]);
 
@@ -438,11 +443,12 @@ export class HttpHandler {
 
 					for (const [ key, value ] of truncatedPairs.headers) {
 						const lowKey = key.toLowerCase();
+						const previous = this.result.headers[lowKey];
 
-						if (this.result.headers[lowKey] && Array.isArray(this.result.headers[lowKey])) {
-							this.result.headers[lowKey].push(value);
-						} else if (this.result.headers[lowKey]) {
-							this.result.headers[lowKey] = [ this.result.headers[lowKey] as unknown as string, value ];
+						if (Array.isArray(previous)) {
+							previous.push(value);
+						} else if (previous) {
+							this.result.headers[lowKey] = [ previous, value ];
 						} else {
 							this.result.headers[lowKey] = value;
 						}
@@ -453,18 +459,19 @@ export class HttpHandler {
 
 				this.result.rawHeaders = rawHeaderPairs.join('\n');
 				this.setupDecompressor();
-				return true;
 			},
-			onData: (chunk: Buffer) => {
+			onResponseData: (controller, chunk) => {
 				if (this.decompressor) {
 					this.decompressorHasData = true;
 					this.decompressor.write(chunk);
-					return true;
+					return;
 				}
 
-				return this.onHttpData(chunk);
+				if (!this.onHttpData(chunk)) {
+					controller.pause();
+				}
 			},
-			onComplete: () => {
+			onResponseEnd: () => {
 				if (this.decompressor && this.decompressorHasData) {
 					this.decompressor.end();
 					return;
@@ -602,7 +609,7 @@ export class HttpHandler {
 
 		this.done = true;
 
-		if (preserveCompletedState) {
+		if (preserveCompletedState || this.result.statusCode !== null) {
 			this.result.rawBody = '';
 		} else {
 			Object.assign(this.result, this.getInitialResult(this.result.resolvedAddress));

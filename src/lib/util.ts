@@ -12,7 +12,7 @@ export const callbackify = (
 	const cb = args[args.length - 1] as (
 		error: Error | null,
 		result?: unknown,
-		family?: number
+		family?: number,
 	) => void;
 	const pArgs = args.slice(0, -1) as never[];
 

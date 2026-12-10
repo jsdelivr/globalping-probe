@@ -1,4 +1,5 @@
 import config from 'config';
+import { ExecaError } from 'execa';
 import process from 'node:process';
 import { expect } from 'chai';
 import * as td from 'testdouble';
@@ -55,7 +56,7 @@ describe('index module', () => {
 	const ioStub = sinon.stub().returns(mockSocket);
 
 	before(async () => {
-		await td.replaceEsm('execa', { execa: execaStub });
+		await td.replaceEsm('execa', { ExecaError, execa: execaStub });
 		await td.replaceEsm('socket.io-client', { io: ioStub });
 		await td.replaceEsm('../../src/command/ping-command.ts', { PingCommand: PingCommandStub, pingCmd: pingCmdStub });
 		await td.replaceEsm('../../src/status-manager/status-manager.ts', { initStatusManager: initStatusManagerStub, getStatusManager: getStatusManagerStub });
