@@ -211,7 +211,7 @@ export function toRawTcpOutput (lines: TcpPingData[]): string {
 					``,
 					`--- ${line.hostname} (${line.address}) ping statistics ---`,
 					`${line.total} packets transmitted, ${line.rcv ?? 0} received, ${roundNumber(line.loss)}% packet loss, time ${line.time} ms`,
-					...line.rcv ? [ `rtt min/avg/max/mdev = ${line.min!.toFixed(3)}/${line.avg!.toFixed(3)}/${line.max!.toFixed(3)}/${line.mdev!.toFixed(3)} ms` ] : [],
+					...line.rcv ? [ `rtt min/avg/max/mdev = ${formatStat(line.min!)}/${formatStat(line.avg!)}/${formatStat(line.max!)}/${formatStat(line.mdev!)} ms` ] : [],
 				].join('\n');
 			}
 
@@ -267,30 +267,31 @@ export function formatTcpPingResult (lines: Array<TcpPingData>): PingParseOutput
 	};
 }
 
-function formatNumber (value: number | string, precision = 3): string {
-	if (typeof value !== 'number') {
-		value = Number(value);
-	}
-
+function decimalPlaces (value: number, precision: number): number {
 	for (let i = 0; i < precision; i++) {
-		if (value < Math.pow(10, i + 1)) {
-			return value.toFixed(precision - i);
+		if (value < 10 ** (i + 1)) {
+			return precision - i;
 		}
 	}
 
-	return value.toFixed(0);
+	return 0;
 }
 
-function roundNumber (value: number | string | undefined, precision = 3): number {
-	if (typeof value !== 'number') {
-		value = Number(value);
-	}
+function formatNumber (value: number, precision: number): string {
+	const decimals = decimalPlaces(value, precision);
+	return roundToDecimals(value, decimals).toFixed(decimals);
+}
 
-	for (let i = 0; i <= precision; i++) {
-		if (value < Math.pow(10, i + 1)) {
-			return Math.round(value * Math.pow(10, precision - i)) / Math.pow(10, precision - i);
-		}
-	}
+function formatStat (value: number): string {
+	return roundToDecimals(value, 3).toFixed(3);
+}
 
-	return Math.round(value);
+function roundNumber (value: number | undefined, precision = 3): number {
+	const number = Number(value);
+	return roundToDecimals(number, decimalPlaces(number, precision));
+}
+
+function roundToDecimals (value: number, decimals: number): number {
+	const scale = 10 ** decimals;
+	return Math.round(value * scale) / scale;
 }

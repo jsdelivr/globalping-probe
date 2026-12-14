@@ -667,6 +667,22 @@ describe('tcp-ping', () => {
 			expect(result.rawOutput).to.be.a('string');
 		});
 
+		it('rounds reply times consistently in raw and structured output', () => {
+			const target = { address: '93.184.216.34', hostname: 'example.com', port: 80 };
+			const result = formatTcpPingResult([
+				{ type: 'start', ...target },
+				{ type: 'probe', ...target, rtt: 1.045, success: true },
+				{ type: 'probe', ...target, rtt: 11.35, success: true },
+				{ type: 'statistics', ...target, min: 1.045, avg: 6.1975, max: 11.35, mdev: 5.1525, total: 2, rcv: 2, drop: 0, loss: 0, time: 1000 },
+			]);
+
+			expect(result.rawOutput).to.include('time=1.05 ms');
+			expect(result.rawOutput).to.include('time=11.4 ms');
+			expect(result.timings).to.deep.equal([{ rtt: 1.05 }, { rtt: 11.4 }]);
+			expect(result.rawOutput).to.include('rtt min/avg/max/mdev = 1.045/6.198/11.350/5.153 ms');
+			expect(result.stats).to.include({ min: 1.045, avg: 6.198, max: 11.35 });
+		});
+
 		it('should format failed ping results correctly', () => {
 			const lines: tcpPingModule.TcpPingData[] = [
 				{
