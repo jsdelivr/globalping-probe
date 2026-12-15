@@ -120,6 +120,7 @@ export const MtrParser = {
 		const sData = data.split(NEW_LINE_REG_EXP);
 
 		let hops = [];
+		const repliesByHop: number[][] = [];
 
 		for (const row of sData) {
 			const [ action, index, ...value ] = row.split(' ');
@@ -128,9 +129,11 @@ export const MtrParser = {
 				continue;
 			}
 
+			const hopIndex = Number(index);
+			const repliesUs = repliesByHop[hopIndex] ??= [];
 			const entry: HopType = {
 				...getInitialHopState(),
-				...hops[Number(index)],
+				...hops[hopIndex],
 			};
 
 			switch (action) {
@@ -144,7 +147,7 @@ export const MtrParser = {
 					const scopeIndex = rawResolvedAddress.indexOf('%');
 					const resolvedAddress = normalizeIp(rawResolvedAddress);
 					const displayAddress = scopeIndex === -1 ? undefined : `${resolvedAddress}${rawResolvedAddress.slice(scopeIndex)}`;
-					const previousHostMatch = hops.find((h: HopType, hIndex: number) => h.resolvedAddress === resolvedAddress && h.displayAddress === displayAddress && hIndex < Number(index));
+					const previousHostMatch = hops.find((h: HopType, hIndex: number) => h.resolvedAddress === resolvedAddress && h.displayAddress === displayAddress && hIndex < hopIndex);
 
 					entry.resolvedAddress = resolvedAddress;
 
@@ -170,14 +173,15 @@ export const MtrParser = {
 
 				case 'p': {
 					const [ rtt, seq ] = value;
-					// Order in which the replies arrived, used for jitter. The timings stay in send order.
-					const arrival = entry.timings.filter(t => t.arrival !== undefined).length;
+					const timing = entry.timings.find(t => t.seq === seq);
+					const rttUs = Number(rtt);
 
-					const timesArray = entry.timings.map(t => t.seq === seq
-						? { ...t, rtt: Number(rtt) / 1000, arrival: t.arrival ?? arrival }
-						: t);
+					if (timing && is.number(rttUs)) {
+						// Keep replies in arrival order for jitter and timings in send order.
+						repliesUs.push(rttUs);
+						timing.rtt = rttUs / 1000;
+					}
 
-					entry.timings = timesArray ?? [];
 					break;
 				}
 
@@ -186,8 +190,8 @@ export const MtrParser = {
 				}
 			}
 
-			entry.stats = MtrParser.hopStatsParse(entry, isFinalResult);
-			hops[Number(index)] = entry;
+			entry.stats = MtrParser.hopStatsParse(entry, repliesUs, isFinalResult);
+			hops[hopIndex] = entry;
 		}
 
 		hops = MtrParser.removeDuplicates(hops);
@@ -225,7 +229,6 @@ export const MtrParser = {
 		for (const hop of hops) {
 			for (const t of hop.timings) {
 				delete t.seq;
-				delete t.arrival;
 			}
 
 			hop.timings = hop.timings.filter(hop => !_.isEmpty(hop));
@@ -234,7 +237,7 @@ export const MtrParser = {
 		return hops;
 	},
 
-	hopStatsParse (hop: HopType, finalCount?: boolean): HopStatsType {
+	hopStatsParse (hop: HopType, repliesUs: number[], finalCount?: boolean): HopStatsType {
 		const stats: HopStatsType = { ...getInitialHopState().stats };
 
 		if (hop.timings.length === 0) {
@@ -271,20 +274,14 @@ export const MtrParser = {
 
 		stats.loss = roundNumber((stats.drop / stats.total) * 100);
 
-		// Jitter, computed the way mtr does it: the absolute difference between consecutive replies
-		// in the order they arrived, with the running average kept in integer microseconds.
-		const arrivedRtts = hop.timings
-			.flatMap(t => is.number(t.rtt) ? [{ rtt: t.rtt, arrival: t.arrival ?? 0 }] : [])
-			.sort((a, b) => a.arrival - b.arrival)
-			.map(t => Math.round(t.rtt * 1000));
-
-		if (arrivedRtts.length > 0) {
+		// MTR keeps the running jitter average in integer microseconds.
+		if (repliesUs.length > 0) {
 			let jMin: number | undefined;
 			let jMax = 0;
 			let jAvg = 0;
 
-			for (let i = 1; i < arrivedRtts.length; i++) {
-				const diff = Math.abs(arrivedRtts[i]! - arrivedRtts[i - 1]!);
+			for (let i = 1; i < repliesUs.length; i++) {
+				const diff = Math.abs(repliesUs[i]! - repliesUs[i - 1]!);
 				jMin = Math.min(jMin ?? diff, diff);
 				jMax = Math.max(jMax, diff);
 				// i + 1 replies received so far, counting the first one
