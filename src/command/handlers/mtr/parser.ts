@@ -119,7 +119,7 @@ export const MtrParser = {
 	rawParse (data: string, isFinalResult?: boolean, target?: string): HopType[] {
 		const sData = data.split(NEW_LINE_REG_EXP);
 
-		let hops = [];
+		let hops: HopType[] = [];
 		const repliesByHop: number[][] = [];
 
 		for (const row of sData) {
@@ -131,10 +131,7 @@ export const MtrParser = {
 
 			const hopIndex = Number(index);
 			const repliesUs = repliesByHop[hopIndex] ??= [];
-			const entry: HopType = {
-				...getInitialHopState(),
-				...hops[hopIndex],
-			};
+			const entry = hops[hopIndex] ?? getInitialHopState();
 
 			switch (action) {
 				case 'h': {
@@ -190,9 +187,12 @@ export const MtrParser = {
 				}
 			}
 
-			entry.stats = MtrParser.hopStatsParse(entry, repliesUs, isFinalResult);
 			hops[hopIndex] = entry;
 		}
+
+		hops.forEach((hop, index) => {
+			hop.stats = MtrParser.hopStatsParse(hop, repliesByHop[index]!, isFinalResult);
+		});
 
 		hops = MtrParser.removeDuplicates(hops);
 
