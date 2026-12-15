@@ -60,6 +60,58 @@ describe('mtr parser helper', () => {
 			expect(hops[0]?.resolvedHostname).to.equal(undefined);
 		});
 
+		it('uses the sample standard deviation of replies and ignores drops', () => {
+			const rawOutput = [
+				'x 0 33000',
+				'h 0 192.0.2.1',
+				'p 0 10000 33000',
+				'x 0 33001',
+				'x 0 33002',
+				'p 0 30000 33002',
+			].join('\n');
+
+			const [ hop ] = MtrParser.rawParse(rawOutput, true);
+
+			expect(hop?.stats).to.include({ avg: 20, stDev: 14.1, rcv: 2, drop: 1 });
+		});
+
+		it('uses the native integer microsecond mean in reply order for standard deviation', () => {
+			const sent = [ 'x 0 33000', 'x 0 33001', 'h 0 192.0.2.1' ];
+			const first = 'p 0 1071 33000';
+			const second = 'p 0 1000 33001';
+
+			// Both means truncate to 1035 µs. The squared deviations are 71 * 35 and 71 * 36.
+			expect(MtrParser.rawParse([ ...sent, first, second ].join('\n'), true)[0]?.stats.stDev).to.equal(0);
+			expect(MtrParser.rawParse([ ...sent, second, first ].join('\n'), true)[0]?.stats.stDev).to.equal(0.1);
+		});
+
+		it('counts replies immediately and excludes the pending packet from progress loss', () => {
+			const lines = [ 'x 0 33000', 'h 0 192.0.2.1' ];
+			const pending = MtrParser.rawParse(lines.join('\n'), false);
+			expect(pending[0]?.stats).to.include({ total: 1, rcv: 0, drop: 0, loss: 0, stDev: null });
+
+			lines.push('p 0 0 33000');
+			const [ received ] = MtrParser.rawParse(lines.join('\n'), false);
+			expect(received?.stats).to.include({ total: 1, rcv: 1, drop: 0, loss: 0, stDev: 0 });
+
+			lines.push('x 0 33001', 'x 0 33002');
+			const progress = MtrParser.rawParse(lines.join('\n'), false);
+			expect(progress[0]?.stats).to.include({ total: 3, rcv: 1, drop: 1, loss: 50 });
+			expect(MtrParser.outputBuilder(progress)).to.include('50.0%');
+
+			const [ final ] = MtrParser.rawParse(lines.join('\n'), true);
+			expect(final?.stats).to.include({ total: 3, rcv: 1, drop: 2, loss: 66.7 });
+		});
+
+		it('keeps only the latest send pending when one of two packets has replied', () => {
+			const sent = [ 'x 0 33000', 'x 0 33001', 'h 0 192.0.2.1' ];
+			const [ first ] = MtrParser.rawParse([ ...sent, 'p 0 1000 33000' ].join('\n'), false);
+			const [ second ] = MtrParser.rawParse([ ...sent, 'p 0 1000 33001' ].join('\n'), false);
+
+			expect(first?.stats).to.include({ total: 2, rcv: 1, drop: 0, loss: 0 });
+			expect(second?.stats).to.include({ total: 2, rcv: 1, drop: 1, loss: 50 });
+		});
+
 		it('should transform raw inputs (progress)', () => {
 			const testCase = 'mtr-success-raw-helper-progress';
 			const expectedResult = (getCmdMockResult(testCase) as MockResult);

@@ -97,7 +97,7 @@ export const MtrParser = {
 			const sHostname = withSpacing(hostLabels[i]!, spacings.hostname);
 
 			// Stats
-			const loss = withSpacing(((hop.stats.drop / hop.stats.total) * 100).toFixed(1), spacings.loss, true);
+			const loss = withSpacing(hop.stats.loss.toFixed(1), spacings.loss, true);
 			const drop = withSpacing(hop.stats.drop, spacings.drop, true);
 			const rcv = withSpacing((hop.stats.rcv), spacings.rcv, true);
 			const avg = withSpacing(formatTimingStat(hop.stats.avg), spacings.avg, true);
@@ -174,7 +174,7 @@ export const MtrParser = {
 					const rttUs = Number(rtt);
 
 					if (timing && is.number(rttUs)) {
-						// Keep replies in arrival order for jitter and timings in send order.
+						// Keep replies in arrival order for statistics and timings in send order.
 						repliesUs.push(rttUs);
 						timing.rtt = rttUs / 1000;
 					}
@@ -252,41 +252,38 @@ export const MtrParser = {
 			stats.min = Math.min(...timesArray);
 			stats.max = Math.max(...timesArray);
 			stats.avg = roundNumber(timesArray.reduce((a, b) => a + b, 0) / timesArray.length);
-			stats.stDev = roundNumber(Math.sqrt(timesArray.map(x => (x - stats.avg!) ** 2).reduce((a, b) => a + b, 0) / timesArray.length));
 		}
 
-		stats.rcv = 0;
-		stats.drop = 0;
+		// During progress, allow for one packet in transit per hop, as MTR does.
+		const pending = !finalCount && hop.timings.at(-1)?.rtt === undefined;
+		const completed = stats.total - (pending ? 1 : 0);
+		stats.rcv = timesArray.length;
+		stats.drop = completed - stats.rcv;
+		stats.loss = completed ? roundNumber((stats.drop / completed) * 100) : 0;
 
-		for (let i = 0; i < hop.timings.length; i++) {
-			const rtt = hop.timings[i];
-
-			if (i === (hop.timings.length - 1) && !finalCount) {
-				continue;
-			}
-
-			if (rtt?.rtt === null || rtt?.rtt === undefined) {
-				stats.drop++;
-			} else {
-				stats.rcv++;
-			}
-		}
-
-		stats.loss = roundNumber((stats.drop / stats.total) * 100);
-
-		// MTR keeps the running jitter average in integer microseconds.
+		// MTR keeps the running RTT and jitter averages in integer microseconds.
 		if (repliesUs.length > 0) {
+			let mean = repliesUs[0]!;
+			let sumSquaredDeviations = 0;
 			let jMin: number | undefined;
 			let jMax = 0;
 			let jAvg = 0;
 
 			for (let i = 1; i < repliesUs.length; i++) {
-				const diff = Math.abs(repliesUs[i]! - repliesUs[i - 1]!);
+				const rtt = repliesUs[i]!;
+				const delta = rtt - mean;
+				mean = Math.trunc(mean + delta / (i + 1));
+				sumSquaredDeviations += delta * (rtt - mean);
+
+				const diff = Math.abs(rtt - repliesUs[i - 1]!);
 				jMin = Math.min(jMin ?? diff, diff);
 				jMax = Math.max(jMax, diff);
 				// i + 1 replies received so far, counting the first one
 				jAvg += Math.trunc((diff - jAvg) / (i + 1));
 			}
+
+			const stDevUs = repliesUs.length > 1 ? Math.trunc(Math.sqrt(sumSquaredDeviations / (repliesUs.length - 1))) : 0;
+			stats.stDev = roundNumber(stDevUs / 1000);
 
 			// mtr has no minimum jitter, so jMin only looks at actual differences (0 with a single reply)
 			stats.jMin = roundNumber((jMin ?? 0) / 1000);
