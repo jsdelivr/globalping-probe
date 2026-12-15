@@ -82,6 +82,91 @@ describe('mtr parser helper', () => {
 			expect(parsedOutput).to.deep.equal(expectedResult);
 		});
 
+		it('should report zero jitter for a single reply and no jitter without replies', () => {
+			const rawOutput = [
+				'x 0 33000',
+				'h 0 192.0.2.1',
+				'p 0 1000 33000',
+				'x 1 33001',
+			].join('\n');
+
+			const hops = MtrParser.rawParse(rawOutput, true);
+
+			expect(hops.map(hop => [ hop.stats.jMin, hop.stats.jMax, hop.stats.jAvg ])).to.deep.equal([
+				[ 0, 0, 0 ],
+				[ null, null, null ],
+			]);
+		});
+
+		it('should compute jitter between consecutive replies like mtr', () => {
+			// mtr keeps the average in integer microseconds: 0 + trunc(126 / 2) = 63, then 63 + trunc((634 - 63) / 3) = 253
+			const rawOutput = [
+				'h 0 192.0.2.1',
+				'x 0 33000',
+				'p 0 184114 33000',
+				'x 0 33001',
+				'p 0 183988 33001',
+				'x 0 33002',
+				'p 0 184622 33002',
+			].join('\n');
+
+			const [ hop ] = MtrParser.rawParse(rawOutput, true);
+
+			expect(hop?.stats).to.include({ jMin: 0.1, jMax: 0.6, jAvg: 0.3 });
+		});
+
+		it('should truncate the jitter average to whole microseconds before rounding', () => {
+			// differences of 99 and 51 us: trunc(99 / 2) = 49, then 49 + trunc(2 / 3) = 49 us, which rounds to 0.0 ms
+			const rawOutput = [
+				'h 0 192.0.2.1',
+				'x 0 33000',
+				'p 0 10000 33000',
+				'x 0 33001',
+				'p 0 10099 33001',
+				'x 0 33002',
+				'p 0 10048 33002',
+			].join('\n');
+
+			const [ hop ] = MtrParser.rawParse(rawOutput, true);
+
+			expect(hop?.stats).to.include({ jMin: 0.1, jMax: 0.1, jAvg: 0 });
+		});
+
+		it('should truncate a negative jitter adjustment toward zero', () => {
+			// The average stays at 50 µs because trunc((49 - 50) / 3) is zero. Flooring would give 49 µs.
+			const rawOutput = [
+				'h 0 192.0.2.1',
+				'x 0 33000',
+				'p 0 10000 33000',
+				'x 0 33001',
+				'p 0 10100 33001',
+				'x 0 33002',
+				'p 0 10149 33002',
+			].join('\n');
+
+			const [ hop ] = MtrParser.rawParse(rawOutput, true);
+
+			expect(hop?.stats).to.include({ jMin: 0, jMax: 0.1, jAvg: 0.1 });
+		});
+
+		it('should compute jitter in arrival order and keep timings in send order', () => {
+			const rawOutput = [
+				'h 0 192.0.2.1',
+				'x 0 33000',
+				'x 0 33001',
+				'p 0 30000 33001',
+				'p 0 10000 33000',
+				'x 0 33002',
+				'p 0 12000 33002',
+			].join('\n');
+
+			const [ hop ] = MtrParser.rawParse(rawOutput, true);
+
+			// arrival order 30, 10, 12 ms: differences 20 and 2, average 0 + 10000, then 10000 + trunc(-8000 / 3) = 7334 us
+			expect(hop?.stats).to.include({ jMin: 2, jMax: 20, jAvg: 7.3 });
+			expect(hop?.timings).to.deep.equal([{ rtt: 10 }, { rtt: 30 }, { rtt: 12 }]);
+		});
+
 		it('should remove an unresolved probe after the responding target', () => {
 			const rawOutput = [
 				'x 0 33000',
@@ -232,7 +317,7 @@ describe('mtr parser helper', () => {
 
 			expect(MtrParser.outputBuilder(hops)).to.equal([
 				'Host                              Loss% Drop Rcv Avg  StDev  Javg',
-				'1. AS??? _gateway (192.168.0.1)    0.0%    0   1 1.0    0.0   1.0',
+				'1. AS??? _gateway (192.168.0.1)    0.0%    0   1 1.0    0.0   0.0',
 				'2. AS??? (waiting for reply)',
 			].join('\n'));
 		});
@@ -256,9 +341,9 @@ describe('mtr parser helper', () => {
 
 			expect(MtrParser.outputBuilder(hops)).to.equal([
 				'Host                                     Loss% Drop Rcv  Avg  StDev  Javg',
-				'1. AS??? _gateway (192.168.0.1)           0.0%    0   1  1.0    0.0   1.0',
+				'1. AS??? _gateway (192.168.0.1)           0.0%    0   1  1.0    0.0   0.0',
 				'2. AS??? (waiting for reply)',
-				'3. AS??? 62.252.67.181 (62.252.67.181)    0.0%    0   1 10.0    0.0  10.0',
+				'3. AS??? 62.252.67.181 (62.252.67.181)    0.0%    0   1 10.0    0.0   0.0',
 				'4. AS??? (waiting for reply)',
 			].join('\n'));
 		});

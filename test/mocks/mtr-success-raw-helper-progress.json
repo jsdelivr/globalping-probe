@@ -9,9 +9,9 @@
 			"rcv": 1,
 			"drop": 1,
 			"stDev": 0,
-			"jMin": 3.7,
-			"jMax": 3.7,
-			"jAvg": 3.7
+			"jMin": 0,
+			"jMax": 0,
+			"jAvg": 0
 		},
 		"asn": [],
 		"timings": [
@@ -48,9 +48,9 @@
 			"rcv": 2,
 			"drop": 0,
 			"stDev": 0.8,
-			"jMin": 2,
-			"jMax": 10.9,
-			"jAvg": 6.5
+			"jMin": 0.8,
+			"jMax": 2,
+			"jAvg": 0.9
 		},
 		"asn": [],
 		"timings": [
@@ -93,9 +93,9 @@
 			"rcv": 2,
 			"drop": 0,
 			"stDev": 3.6,
-			"jMin": 8.2,
-			"jMax": 12.9,
-			"jAvg": 10.5
+			"jMin": 1.1,
+			"jMax": 8.2,
+			"jAvg": 3.1
 		},
 		"asn": [],
 		"timings": [
@@ -122,8 +122,8 @@
 			"drop": 0,
 			"stDev": 1.3,
 			"jMin": 0.8,
-			"jMax": 10.6,
-			"jAvg": 5.7
+			"jMax": 3,
+			"jAvg": 1.3
 		},
 		"asn": [],
 		"timings": [
@@ -150,8 +150,8 @@
 			"drop": 0,
 			"stDev": 0.1,
 			"jMin": 0.1,
-			"jMax": 28.4,
-			"jAvg": 14.2
+			"jMax": 0.2,
+			"jAvg": 0.1
 		},
 		"asn": [],
 		"timings": [
@@ -178,8 +178,8 @@
 			"drop": 0,
 			"stDev": 2,
 			"jMin": 4.1,
-			"jMax": 33.4,
-			"jAvg": 18.7
+			"jMax": 4.2,
+			"jAvg": 2.8
 		},
 		"asn": [],
 		"timings": [
@@ -206,8 +206,8 @@
 			"drop": 0,
 			"stDev": 0.4,
 			"jMin": 0.9,
-			"jMax": 28.4,
-			"jAvg": 14.6
+			"jMax": 0.9,
+			"jAvg": 0.6
 		},
 		"asn": [],
 		"timings": [
@@ -233,9 +233,9 @@
 			"rcv": 2,
 			"drop": 0,
 			"stDev": 3.2,
-			"jMin": 7.8,
-			"jMax": 31.3,
-			"jAvg": 19.6
+			"jMin": 5,
+			"jMax": 7.8,
+			"jAvg": 4.3
 		},
 		"asn": [],
 		"timings": [

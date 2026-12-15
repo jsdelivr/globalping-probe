@@ -119,7 +119,8 @@ export const MtrParser = {
 	rawParse (data: string, isFinalResult?: boolean, target?: string): HopType[] {
 		const sData = data.split(NEW_LINE_REG_EXP);
 
-		let hops = [];
+		let hops: HopType[] = [];
+		const repliesByHop: number[][] = [];
 
 		for (const row of sData) {
 			const [ action, index, ...value ] = row.split(' ');
@@ -128,10 +129,9 @@ export const MtrParser = {
 				continue;
 			}
 
-			const entry: HopType = {
-				...getInitialHopState(),
-				...hops[Number(index)],
-			};
+			const hopIndex = Number(index);
+			const repliesUs = repliesByHop[hopIndex] ??= [];
+			const entry = hops[hopIndex] ?? getInitialHopState();
 
 			switch (action) {
 				case 'h': {
@@ -144,7 +144,7 @@ export const MtrParser = {
 					const scopeIndex = rawResolvedAddress.indexOf('%');
 					const resolvedAddress = normalizeIp(rawResolvedAddress);
 					const displayAddress = scopeIndex === -1 ? undefined : `${resolvedAddress}${rawResolvedAddress.slice(scopeIndex)}`;
-					const previousHostMatch = hops.find((h: HopType, hIndex: number) => h.resolvedAddress === resolvedAddress && h.displayAddress === displayAddress && hIndex < Number(index));
+					const previousHostMatch = hops.find((h: HopType, hIndex: number) => h.resolvedAddress === resolvedAddress && h.displayAddress === displayAddress && hIndex < hopIndex);
 
 					entry.resolvedAddress = resolvedAddress;
 
@@ -170,12 +170,15 @@ export const MtrParser = {
 
 				case 'p': {
 					const [ rtt, seq ] = value;
+					const timing = entry.timings.find(t => t.seq === seq);
+					const rttUs = Number(rtt);
 
-					const timesArray = entry.timings.map(t => t.seq === seq
-						? { ...t, rtt: Number(rtt) / 1000 }
-						: t);
+					if (timing && is.number(rttUs)) {
+						// Keep replies in arrival order for jitter and timings in send order.
+						repliesUs.push(rttUs);
+						timing.rtt = rttUs / 1000;
+					}
 
-					entry.timings = timesArray ?? [];
 					break;
 				}
 
@@ -184,9 +187,12 @@ export const MtrParser = {
 				}
 			}
 
-			entry.stats = MtrParser.hopStatsParse(entry, isFinalResult);
-			hops[Number(index)] = entry;
+			hops[hopIndex] = entry;
 		}
+
+		hops.forEach((hop, index) => {
+			hop.stats = MtrParser.hopStatsParse(hop, repliesByHop[index]!, isFinalResult);
+		});
 
 		hops = MtrParser.removeDuplicates(hops);
 
@@ -231,7 +237,7 @@ export const MtrParser = {
 		return hops;
 	},
 
-	hopStatsParse (hop: HopType, finalCount?: boolean): HopStatsType {
+	hopStatsParse (hop: HopType, repliesUs: number[], finalCount?: boolean): HopStatsType {
 		const stats: HopStatsType = { ...getInitialHopState().stats };
 
 		if (hop.timings.length === 0) {
@@ -268,22 +274,24 @@ export const MtrParser = {
 
 		stats.loss = roundNumber((stats.drop / stats.total) * 100);
 
-		// Jitter
-		const jitterArray = [];
+		// MTR keeps the running jitter average in integer microseconds.
+		if (repliesUs.length > 0) {
+			let jMin: number | undefined;
+			let jMax = 0;
+			let jAvg = 0;
 
-		let jI = 0;
+			for (let i = 1; i < repliesUs.length; i++) {
+				const diff = Math.abs(repliesUs[i]! - repliesUs[i - 1]!);
+				jMin = Math.min(jMin ?? diff, diff);
+				jMax = Math.max(jMax, diff);
+				// i + 1 replies received so far, counting the first one
+				jAvg += Math.trunc((diff - jAvg) / (i + 1));
+			}
 
-		while (jI < timesArray.length) {
-			const diff = Math.abs((timesArray[jI] ?? 0) - (timesArray[jI + 1] ?? 0));
-			jitterArray.push(diff);
-
-			jI += 2;
-		}
-
-		if (jitterArray.length > 0) {
-			stats.jMin = roundNumber(Math.min(...jitterArray));
-			stats.jMax = roundNumber(Math.max(...jitterArray));
-			stats.jAvg = roundNumber(jitterArray.reduce((a, b) => a + b, 0) / jitterArray.length);
+			// mtr has no minimum jitter, so jMin only looks at actual differences (0 with a single reply)
+			stats.jMin = roundNumber((jMin ?? 0) / 1000);
+			stats.jMax = roundNumber(jMax / 1000);
+			stats.jAvg = roundNumber(jAvg / 1000);
 		}
 
 		return stats;
