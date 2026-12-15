@@ -170,9 +170,11 @@ export const MtrParser = {
 
 				case 'p': {
 					const [ rtt, seq ] = value;
+					// Order in which the replies arrived, used for jitter. The timings stay in send order.
+					const arrival = entry.timings.filter(t => t.arrival !== undefined).length;
 
 					const timesArray = entry.timings.map(t => t.seq === seq
-						? { ...t, rtt: Number(rtt) / 1000 }
+						? { ...t, rtt: Number(rtt) / 1000, arrival: t.arrival ?? arrival }
 						: t);
 
 					entry.timings = timesArray ?? [];
@@ -223,6 +225,7 @@ export const MtrParser = {
 		for (const hop of hops) {
 			for (const t of hop.timings) {
 				delete t.seq;
+				delete t.arrival;
 			}
 
 			hop.timings = hop.timings.filter(hop => !_.isEmpty(hop));
@@ -268,22 +271,30 @@ export const MtrParser = {
 
 		stats.loss = roundNumber((stats.drop / stats.total) * 100);
 
-		// Jitter
-		const jitterArray = [];
+		// Jitter, computed the way mtr does it: the absolute difference between consecutive replies
+		// in the order they arrived, with the running average kept in integer microseconds.
+		const arrivedRtts = hop.timings
+			.flatMap(t => is.number(t.rtt) ? [{ rtt: t.rtt, arrival: t.arrival ?? 0 }] : [])
+			.sort((a, b) => a.arrival - b.arrival)
+			.map(t => Math.round(t.rtt * 1000));
 
-		let jI = 0;
+		if (arrivedRtts.length > 0) {
+			let jMin: number | undefined;
+			let jMax = 0;
+			let jAvg = 0;
 
-		while (jI < timesArray.length) {
-			const diff = Math.abs((timesArray[jI] ?? 0) - (timesArray[jI + 1] ?? 0));
-			jitterArray.push(diff);
+			for (let i = 1; i < arrivedRtts.length; i++) {
+				const diff = Math.abs(arrivedRtts[i]! - arrivedRtts[i - 1]!);
+				jMin = Math.min(jMin ?? diff, diff);
+				jMax = Math.max(jMax, diff);
+				// i + 1 replies received so far, counting the first one
+				jAvg += Math.trunc((diff - jAvg) / (i + 1));
+			}
 
-			jI += 2;
-		}
-
-		if (jitterArray.length > 0) {
-			stats.jMin = roundNumber(Math.min(...jitterArray));
-			stats.jMax = roundNumber(Math.max(...jitterArray));
-			stats.jAvg = roundNumber(jitterArray.reduce((a, b) => a + b, 0) / jitterArray.length);
+			// mtr has no minimum jitter, so jMin only looks at actual differences (0 with a single reply)
+			stats.jMin = roundNumber((jMin ?? 0) / 1000);
+			stats.jMax = roundNumber(jMax / 1000);
+			stats.jAvg = roundNumber(jAvg / 1000);
 		}
 
 		return stats;

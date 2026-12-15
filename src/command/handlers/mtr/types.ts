@@ -3,6 +3,7 @@ import type { FailureSource, TestStatus } from '../../../types.js';
 export type HopTimesType = {
 	seq?: string;
 	rtt?: number;
+	arrival?: number;
 };
 
 export type HopStatsType = {
