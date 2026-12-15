@@ -132,6 +132,23 @@ describe('mtr parser helper', () => {
 			expect(hop?.stats).to.include({ jMin: 0.1, jMax: 0.1, jAvg: 0 });
 		});
 
+		it('should truncate a negative jitter adjustment toward zero', () => {
+			// The average stays at 50 µs because trunc((49 - 50) / 3) is zero. Flooring would give 49 µs.
+			const rawOutput = [
+				'h 0 192.0.2.1',
+				'x 0 33000',
+				'p 0 10000 33000',
+				'x 0 33001',
+				'p 0 10100 33001',
+				'x 0 33002',
+				'p 0 10149 33002',
+			].join('\n');
+
+			const [ hop ] = MtrParser.rawParse(rawOutput, true);
+
+			expect(hop?.stats).to.include({ jMin: 0, jMax: 0.1, jAvg: 0.1 });
+		});
+
 		it('should compute jitter in arrival order and keep timings in send order', () => {
 			const rawOutput = [
 				'h 0 192.0.2.1',
