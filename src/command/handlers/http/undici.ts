@@ -375,7 +375,7 @@ export class HttpHandler {
 		this.requestTarget = `${path}${query}`;
 	}
 
-	public async run () {
+	public async run (measurementId: string) {
 		const promise = new Promise((resolve) => { this.resolve = resolve; });
 		const server = this.options.resolver;
 		const targetIsHostname = isIP(this.options.target) === 0;
@@ -408,6 +408,7 @@ export class HttpHandler {
 					...this.options.request.headers,
 				}),
 				'user-agent': 'globalping probe (https://github.com/jsdelivr/globalping)',
+				'x-globalping-measurement-id': measurementId,
 				'host': this.options.request.host ?? this.options.target,
 				'connection': 'close',
 			},
