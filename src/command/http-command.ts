@@ -66,7 +66,7 @@ export class HttpCommand implements CommandInterface<HttpOptions> {
 		const { value: options } = validationResult;
 		const buffer = new ProgressBuffer(socket, testId, measurementId, 'append');
 		const handler = new HttpHandler(options, buffer);
-		const out = await handler.run();
+		const out = await handler.run(measurementId);
 		return out;
 	}
 }

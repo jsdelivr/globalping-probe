@@ -655,6 +655,8 @@ describe(`.run() method`, () => {
 					'X-Another': 'another-value',
 					'accept-encoding': 'winrar',
 					'user-agent': 'chrome',
+					'X-Globalping-Measurement-Id': 'fake',
+					'x-globalping-measurement-id': 'another-fake',
 				},
 			},
 			ipVersion: 4,
@@ -667,6 +669,9 @@ describe(`.run() method`, () => {
 		expect(mock.getRequest()).to.include('x-custom-header: test-value');
 		expect(mock.getRequest()).to.include('x-another: another-value');
 		expect(mock.getRequest()).to.include('user-agent: globalping probe (https://github.com/jsdelivr/globalping)');
+
+		const measurementHeaders = mock.getRequest().split('\r\n').filter(line => /^x-globalping-measurement-id:/i.test(line));
+		expect(measurementHeaders).to.deep.equal([ 'x-globalping-measurement-id: measurement' ]);
 
 		const result = mockedSocket.emit.firstCall.args[1].result;
 
@@ -710,9 +715,10 @@ describe(`.run() method`, () => {
 			ipVersion: 4,
 		});
 
-		const headers = mock.getRequest().split('\r\n').filter(line => /^(user-agent|host|connection):/i.test(line));
+		const headers = mock.getRequest().split('\r\n').filter(line => /^(user-agent|x-globalping-measurement-id|host|connection):/i.test(line));
 
 		expect(headers).to.have.members([
+			'x-globalping-measurement-id: measurement',
 			'user-agent: globalping probe (https://github.com/jsdelivr/globalping)',
 			'host: virtual.example.com',
 			'connection: close',
