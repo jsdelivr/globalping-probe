@@ -43,7 +43,7 @@ jobs:
     runs-on: ubicloud-standard-4
     strategy:
       matrix:
-        node-version: [ 22.x ]
+        node-version: [ 26.x ]
 
     env:
       NODE_ENV: test
