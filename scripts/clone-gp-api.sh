@@ -27,7 +27,7 @@ else
 fi
 
 # Install dependencies
-npx --yes npm@11.21.3 ci
+npm ci
 
 cd ../../../ || exit
 
