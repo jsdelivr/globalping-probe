@@ -27,7 +27,7 @@ else
 fi
 
 # Install dependencies
-npm install
+npm ci
 
 cd ../../../ || exit
 
