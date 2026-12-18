@@ -426,7 +426,7 @@ describe(`.run() method`, () => {
 		expect(mock.getRequest()).to.include('GET /200?abc=def HTTP/1.1');
 		expect(mock.getRequest()).to.include('host: google.com');
 		expect(mock.getRequest()).to.include('connection: close');
-		expect(mock.getRequest()).to.include('accept-encoding: gzip, deflate, br');
+		expect(mock.getRequest()).to.include('accept-encoding: gzip, deflate, br, zstd');
 		expect(mock.getRequest()).to.include('user-agent: globalping probe (https://github.com/jsdelivr/globalping)');
 
 		expect(mockedSocket.emit.callCount).to.equal(2);
@@ -533,7 +533,7 @@ describe(`.run() method`, () => {
 		expect(mock.getRequest()).to.include('HEAD / HTTP/1.1');
 		expect(mock.getRequest()).to.include('host: google.com');
 		expect(mock.getRequest()).to.include('connection: close');
-		expect(mock.getRequest()).to.include('accept-encoding: gzip, deflate, br');
+		expect(mock.getRequest()).to.include('accept-encoding: gzip, deflate, br, zstd');
 		expect(mock.getRequest()).to.include('user-agent: globalping probe (https://github.com/jsdelivr/globalping)');
 
 		expect(mockedSocket.emit.callCount).to.equal(1);
@@ -786,7 +786,7 @@ describe(`.run() method`, () => {
 		expect(mock.getRequest()).to.include('GET /api/v1 HTTP/1.1');
 		expect(mock.getRequest()).to.include('host: api.example.com');
 		expect(mock.getRequest()).to.include('connection: close');
-		expect(mock.getRequest()).to.include('accept-encoding: gzip, deflate, br');
+		expect(mock.getRequest()).to.include('accept-encoding: gzip, deflate, br, zstd');
 		expect(mock.getRequest()).to.include('user-agent: globalping probe (https://github.com/jsdelivr/globalping)');
 
 		expect(netConnectStub.calledOnce).to.be.true;
@@ -1857,6 +1857,58 @@ describe(`.run() method`, () => {
 		expect(result.status).to.equal('finished');
 		expect(result.statusCode).to.equal(200);
 		expect(result.headers['content-encoding']).to.equal('gzip');
+		expect(result.rawBody).to.equal(originalText);
+	});
+
+	it('should decompress zstd response', async () => {
+		const originalText = 'This is a test zstd compressed response body';
+		const compressedBody = zlib.zstdCompressSync(originalText);
+
+		const fakeSocket = new Duplex({
+			read () {},
+			write (_chunk, _encoding, callback) {
+				callback();
+			},
+		});
+		(fakeSocket as any).remoteAddress = '93.184.216.34';
+
+		netConnectStub.callsFake(() => {
+			process.nextTick(() => {
+				fakeSocket.emit('lookup', null, '93.184.216.34', 4, 'google.com');
+				fakeSocket.emit('connect');
+
+				const headers = [
+					'HTTP/1.1 200 OK',
+					'Content-Type: text/plain',
+					'Content-Encoding: zstd',
+					`Content-Length: ${compressedBody.length}`,
+					'',
+					'',
+				].join('\r\n');
+
+				fakeSocket.push(headers);
+				fakeSocket.push(compressedBody);
+				fakeSocket.push(null);
+			});
+
+			return fakeSocket as any;
+		});
+
+		await new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http' as const,
+			timeout: 5,
+			target: 'google.com',
+			inProgressUpdates: false,
+			protocol: 'HTTP',
+			request: { method: 'GET', path: '/zstd', query: '' },
+			ipVersion: 4,
+		});
+
+		const result = mockedSocket.emit.firstCall.args[1].result;
+
+		expect(result.status).to.equal('finished');
+		expect(result.statusCode).to.equal(200);
+		expect(result.headers['content-encoding']).to.equal('zstd');
 		expect(result.rawBody).to.equal(originalText);
 	});
 
