@@ -84,7 +84,7 @@ export type OutputJson = {
 	rawOutput: string | null;
 };
 
-type Decompressor = zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress;
+type Decompressor = zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress | zlib.ZstdDecompress;
 type RequestPhase = 'dns' | 'tcp' | 'tls' | 'firstByte' | 'download';
 type RequestState = { phase: RequestPhase; pendingSocket: net.Socket | null };
 
@@ -177,7 +177,11 @@ const decompressors = Object.assign(Object.create(null), {
 	'deflate': zlib.createInflate,
 	'compress': zlib.createInflate,
 	'x-compress': zlib.createInflate,
+	// zstd needs Node 22.15 or newer, and "engines" still allows earlier 22.x releases.
+	...typeof zlib.createZstdDecompress === 'function' && { zstd: zlib.createZstdDecompress },
 }) as Record<string, () => Decompressor>;
+
+const acceptEncoding = [ 'gzip', 'deflate', 'br', ...'zstd' in decompressors ? [ 'zstd' ] : [] ].join(', ');
 
 const elapsedSince = (start: number) => Math.round(performance.now() - start);
 
@@ -404,7 +408,7 @@ export class HttpHandler {
 			method: this.options.request.method,
 			headers: {
 				...lowerCaseKeys({
-					'Accept-Encoding': `gzip, deflate, br`,
+					'Accept-Encoding': acceptEncoding,
 					...this.options.request.headers,
 				}),
 				'user-agent': 'globalping probe (https://github.com/jsdelivr/globalping)',
