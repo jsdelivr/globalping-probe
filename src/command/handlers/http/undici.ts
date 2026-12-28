@@ -84,7 +84,7 @@ export type OutputJson = {
 	rawOutput: string | null;
 };
 
-type Decompressor = zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress;
+type Decompressor = zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress | zlib.ZstdDecompress;
 type RequestPhase = 'dns' | 'tcp' | 'tls' | 'firstByte' | 'download';
 type RequestState = { phase: RequestPhase; pendingSocket: net.Socket | null };
 
@@ -170,6 +170,11 @@ const isInternalHttpErrorCode = (code: string | undefined) => Boolean(code && (
 	|| code.startsWith('ERR_SOCKET_BAD_')
 ));
 
+// Older Node versions silently drop concatenated frames or accept incomplete input.
+// https://github.com/nodejs/node/pull/65865 and https://github.com/nodejs/node/pull/64593
+const [ nodeMajor = 0, nodeMinor = 0 ] = process.versions.node.split('.').map(Number);
+const supportsZstd = (nodeMajor === 24 && nodeMinor >= 22) || (nodeMajor === 26 && nodeMinor >= 10) || nodeMajor > 26;
+
 const decompressors = Object.assign(Object.create(null), {
 	'gzip': zlib.createGunzip,
 	'x-gzip': zlib.createGunzip,
@@ -177,7 +182,13 @@ const decompressors = Object.assign(Object.create(null), {
 	'deflate': zlib.createInflate,
 	'compress': zlib.createInflate,
 	'x-compress': zlib.createInflate,
+	...supportsZstd && {
+		// Limit the HTTP decoding window to 8 MiB (RFC 9659).
+		zstd: () => zlib.createZstdDecompress({ params: { [zlib.constants.ZSTD_d_windowLogMax]: 23 } }),
+	},
 }) as Record<string, () => Decompressor>;
+
+const acceptEncoding = supportsZstd ? 'gzip, deflate, br, zstd' : 'gzip, deflate, br';
 
 const elapsedSince = (start: number) => Math.round(performance.now() - start);
 
@@ -404,7 +415,7 @@ export class HttpHandler {
 			method: this.options.request.method,
 			headers: {
 				...lowerCaseKeys({
-					'Accept-Encoding': `gzip, deflate, br`,
+					'Accept-Encoding': acceptEncoding,
 					...this.options.request.headers,
 				}),
 				'user-agent': 'globalping probe (https://github.com/jsdelivr/globalping)',
