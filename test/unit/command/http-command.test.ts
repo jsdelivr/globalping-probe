@@ -1263,6 +1263,64 @@ describe(`.run() method`, () => {
 		});
 	}
 
+	const runHttpChunks = async (chunks: Buffer[]) => {
+		const pause = sandbox.spy();
+
+		sandbox.stub(Client.prototype, 'dispatch').callsFake((_options, handler) => {
+			const controller = { pause } as any;
+			handler.onResponseStart!(controller, 200, {});
+
+			for (const chunk of chunks) {
+				handler.onResponseData!(controller, chunk);
+
+				if (pause.called) {
+					return true;
+				}
+			}
+
+			handler.onResponseEnd!(controller, {});
+			return true;
+		});
+
+		await new HttpCommand().run(mockedSocket as any, 'measurement', 'test', {
+			type: 'http',
+			timeout: 5,
+			target: 'google.com',
+			inProgressUpdates: true,
+			protocol: 'HTTP',
+			request: { method: 'GET', path: '/', query: '' },
+			ipVersion: 4,
+		});
+
+		return { pause, result: mockedSocket.emit.lastCall.args[1].result };
+	};
+
+	it('should preserve a UTF-8 character split across HTTP chunks in progress and the final result', async () => {
+		const body = Buffer.from('€uro');
+		const { result } = await runHttpChunks([ body.subarray(0, 1), body.subarray(1) ]);
+
+		expect(mockedSocket.emit.callCount).to.equal(2);
+		expect(mockedSocket.emit.firstCall.args[1].result.rawBody).to.equal('€uro');
+		expect(result.rawBody).to.equal('€uro');
+	});
+
+	it('should emit a replacement character when the response ends mid-character', async () => {
+		const { result } = await runHttpChunks([ Buffer.from('€').subarray(0, 1) ]);
+
+		expect(mockedSocket.emit.callCount).to.equal(2);
+		expect(mockedSocket.emit.firstCall.args[1].result.rawBody).to.equal('\uFFFD');
+		expect(result.rawBody).to.equal('\uFFFD');
+	});
+
+	it('should stop immediately when a partial UTF-8 character exceeds the download limit', async () => {
+		const text = 'a'.repeat(10000);
+		const { pause, result } = await runHttpChunks([ Buffer.from(text + '€').subarray(0, -1) ]);
+
+		expect(pause.calledOnce).to.be.true;
+		expect(result.rawBody).to.equal(text);
+		expect(result.truncated).to.be.true;
+	});
+
 	it('should truncate response body when exceeds download limit', async () => {
 		const largeBody = 'x'.repeat(15000);
 
@@ -1864,6 +1922,22 @@ describe(`.run() method`, () => {
 		expect(result.statusCode).to.equal(200);
 		expect(result.headers['content-encoding']).to.equal('gzip');
 		expect(result.rawBody).to.equal(originalText);
+	});
+
+	it('should preserve UTF-8 characters split across decompressed chunks', async () => {
+		// The last three-byte character straddles the 16 KiB gzip output boundary.
+		const text = '界'.repeat(5462);
+		const result = await runCompressedResponse('gzip', zlib.gzipSync(text));
+
+		expect(result.rawBody).to.equal(text);
+		expect(result.truncated).to.be.false;
+	});
+
+	it('should flush incomplete UTF-8 at the end of the body', async () => {
+		const body = Buffer.from('a€').subarray(0, -1);
+		const result = await runCompressedResponse('gzip', zlib.gzipSync(body));
+
+		expect(result.rawBody).to.equal('a\uFFFD');
 	});
 
 	if (supportsZstd) {

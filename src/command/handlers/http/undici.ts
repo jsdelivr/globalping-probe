@@ -1,5 +1,6 @@
 import net, { isIP, isIPv6 } from 'node:net';
 import type { LookupFunction } from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { performance } from 'node:perf_hooks';
@@ -365,6 +366,7 @@ export class HttpHandler {
 	private resolve!: (value: unknown) => void;
 	private timeoutTimer: NodeJS.Timeout | null = null;
 	private dnsTimeoutSignal: AbortSignal | null = null;
+	private readonly bodyDecoder = new StringDecoder('utf8');
 	private decompressor: Decompressor | null = null;
 	private decompressorHasData = false;
 	private done = false;
@@ -489,7 +491,7 @@ export class HttpHandler {
 					return;
 				}
 
-				this.handleSuccess();
+				this.onHttpEnd();
 			},
 		});
 
@@ -515,15 +517,35 @@ export class HttpHandler {
 		}
 
 		this.decompressor = decompressor();
-		this.decompressor.on('data', (chunk: Buffer) => this.onHttpData(chunk));
-		this.decompressor.on('end', () => this.handleSuccess());
+		this.decompressor.on('data', this.onHttpData);
+		this.decompressor.on('end', this.onHttpEnd);
 		this.decompressor.on('error', (err: Error) => this.handleError(err, 'target'));
 	}
 
 	private onHttpData = (chunk: Buffer) => {
+		let text = this.bodyDecoder.write(chunk);
+
+		// Once the body is full, even a partial character means we can stop downloading.
+		if (this.result.rawBody.length + text.length === this.DOWNLOAD_LIMIT) {
+			text += this.bodyDecoder.end();
+		}
+
+		return this.appendBody(text);
+	};
+
+	private onHttpEnd = () => {
+		if (this.appendBody(this.bodyDecoder.end())) {
+			this.handleSuccess();
+		}
+	};
+
+	private appendBody (dataString: string) {
+		if (!dataString) {
+			return true;
+		}
+
 		const isFirstMessage = this.result.rawBody.length === 0;
 		const remaining = this.DOWNLOAD_LIMIT - this.result.rawBody.length;
-		let dataString = chunk.toString();
 
 		if (dataString.length > remaining) {
 			dataString = truncateToWellFormedString(dataString, remaining);
@@ -537,7 +559,7 @@ export class HttpHandler {
 		this.result.rawBody += dataString;
 		this.pushProgress(isFirstMessage, dataString);
 		return true;
-	};
+	}
 
 	private pushProgress (isFirstMessage: boolean, dataString: string) {
 		if (!this.options.inProgressUpdates) {
