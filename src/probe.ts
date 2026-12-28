@@ -181,7 +181,7 @@ function connect (workerId?: number) {
 
 			const { measurementId, testId, measurement } = data;
 
-			logger.debug(`${measurement.type} request ${measurementId} received.`);
+			logger.silly(`${measurement.type} request ${measurementId} received.`);
 
 			const handler = handlersMap.get(measurement.type);
 
