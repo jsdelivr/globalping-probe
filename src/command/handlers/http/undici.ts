@@ -1,6 +1,5 @@
 import net, { isIP, isIPv6 } from 'node:net';
 import type { LookupFunction } from 'node:net';
-import { StringDecoder } from 'node:string_decoder';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { performance } from 'node:perf_hooks';
@@ -366,7 +365,7 @@ export class HttpHandler {
 	private resolve!: (value: unknown) => void;
 	private timeoutTimer: NodeJS.Timeout | null = null;
 	private dnsTimeoutSignal: AbortSignal | null = null;
-	private readonly bodyDecoder = new StringDecoder('utf8');
+	private readonly bodyDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 	private decompressor: Decompressor | null = null;
 	private decompressorHasData = false;
 	private done = false;
@@ -523,18 +522,18 @@ export class HttpHandler {
 	}
 
 	private onHttpData = (chunk: Buffer) => {
-		let text = this.bodyDecoder.write(chunk);
+		let text = this.bodyDecoder.decode(chunk, { stream: true });
 
 		// Once the body is full, even a partial character means we can stop downloading.
 		if (this.result.rawBody.length + text.length === this.DOWNLOAD_LIMIT) {
-			text += this.bodyDecoder.end();
+			text += this.bodyDecoder.decode();
 		}
 
 		return this.appendBody(text);
 	};
 
 	private onHttpEnd = () => {
-		if (this.appendBody(this.bodyDecoder.end())) {
+		if (this.appendBody(this.bodyDecoder.decode())) {
 			this.handleSuccess();
 		}
 	};

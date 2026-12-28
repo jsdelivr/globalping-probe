@@ -1312,12 +1312,36 @@ describe(`.run() method`, () => {
 		expect(result.rawBody).to.equal('\uFFFD');
 	});
 
-	it('should stop immediately when a partial UTF-8 character exceeds the download limit', async () => {
-		const text = 'a'.repeat(10000);
-		const { pause, result } = await runHttpChunks([ Buffer.from(text + '€').subarray(0, -1) ]);
+	it('should preserve a leading UTF-8 byte order mark', async () => {
+		const { result } = await runHttpChunks([ Buffer.from('\uFEFFtext') ]);
+
+		expect(result.rawBody).to.equal('\uFEFFtext');
+	});
+
+	it('should keep a split UTF-8 character that exactly fits the download limit', async () => {
+		const body = Buffer.from('a'.repeat(9999) + '€');
+		const { pause, result } = await runHttpChunks([ body.subarray(0, -1), body.subarray(-1) ]);
+
+		expect(pause.called).to.be.false;
+		expect(result.rawBody).to.equal(body.toString());
+		expect(result.truncated).to.be.false;
+	});
+
+	it('should stop immediately when malformed UTF-8 exceeds the download limit', async () => {
+		const text = 'a'.repeat(9999);
+		const { pause, result } = await runHttpChunks([ Buffer.from(text), Buffer.from([ 0xe0, 0x80 ]) ]);
 
 		expect(pause.calledOnce).to.be.true;
-		expect(result.rawBody).to.equal(text);
+		expect(result.rawBody).to.equal(text + '\uFFFD');
+		expect(result.truncated).to.be.true;
+	});
+
+	it('should stop immediately when a partial UTF-8 character exceeds the download limit', async () => {
+		const text = 'a'.repeat(9999);
+		const { pause, result } = await runHttpChunks([ Buffer.from(text), Buffer.from('a€').subarray(0, -1) ]);
+
+		expect(pause.calledOnce).to.be.true;
+		expect(result.rawBody).to.equal(text + 'a');
 		expect(result.truncated).to.be.true;
 	});
 
@@ -1931,6 +1955,15 @@ describe(`.run() method`, () => {
 
 		expect(result.rawBody).to.equal(text);
 		expect(result.truncated).to.be.false;
+	});
+
+	it('should truncate a decompressed response at the download limit', async () => {
+		const text = '界'.repeat(15000);
+		const result = await runCompressedResponse('gzip', zlib.gzipSync(text));
+
+		expect(result.status).to.equal('finished');
+		expect(result.rawBody).to.equal(text.slice(0, 10000));
+		expect(result.truncated).to.be.true;
 	});
 
 	it('should flush incomplete UTF-8 at the end of the body', async () => {
