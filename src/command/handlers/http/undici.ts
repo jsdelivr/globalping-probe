@@ -365,6 +365,7 @@ export class HttpHandler {
 	private resolve!: (value: unknown) => void;
 	private timeoutTimer: NodeJS.Timeout | null = null;
 	private dnsTimeoutSignal: AbortSignal | null = null;
+	private readonly bodyDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 	private decompressor: Decompressor | null = null;
 	private decompressorHasData = false;
 	private done = false;
@@ -489,7 +490,7 @@ export class HttpHandler {
 					return;
 				}
 
-				this.handleSuccess();
+				this.onHttpEnd();
 			},
 		});
 
@@ -515,15 +516,36 @@ export class HttpHandler {
 		}
 
 		this.decompressor = decompressor();
-		this.decompressor.on('data', (chunk: Buffer) => this.onHttpData(chunk));
-		this.decompressor.on('end', () => this.handleSuccess());
+		this.decompressor.on('data', this.onHttpData);
+		this.decompressor.on('end', this.onHttpEnd);
 		this.decompressor.on('error', (err: Error) => this.handleError(err, 'target'));
 	}
 
 	private onHttpData = (chunk: Buffer) => {
+		let text = this.bodyDecoder.decode(chunk, { stream: true });
+
+		// At the exact limit, flush any buffered partial character so
+		// appendBody() can detect truncation without waiting for more data.
+		if (this.result.rawBody.length + text.length === this.DOWNLOAD_LIMIT) {
+			text += this.bodyDecoder.decode();
+		}
+
+		return this.appendBody(text);
+	};
+
+	private onHttpEnd = () => {
+		if (this.appendBody(this.bodyDecoder.decode())) {
+			this.handleSuccess();
+		}
+	};
+
+	private appendBody (dataString: string) {
+		if (!dataString) {
+			return true;
+		}
+
 		const isFirstMessage = this.result.rawBody.length === 0;
 		const remaining = this.DOWNLOAD_LIMIT - this.result.rawBody.length;
-		let dataString = chunk.toString();
 
 		if (dataString.length > remaining) {
 			dataString = truncateToWellFormedString(dataString, remaining);
@@ -537,7 +559,7 @@ export class HttpHandler {
 		this.result.rawBody += dataString;
 		this.pushProgress(isFirstMessage, dataString);
 		return true;
-	};
+	}
 
 	private pushProgress (isFirstMessage: boolean, dataString: string) {
 		if (!this.options.inProgressUpdates) {
