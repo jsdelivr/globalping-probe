@@ -524,7 +524,8 @@ export class HttpHandler {
 	private onHttpData = (chunk: Buffer) => {
 		let text = this.bodyDecoder.decode(chunk, { stream: true });
 
-		// Once the body is full, even a partial character means we can stop downloading.
+		// At the exact limit, flush any buffered partial character so
+		// appendBody() can detect truncation without waiting for more data.
 		if (this.result.rawBody.length + text.length === this.DOWNLOAD_LIMIT) {
 			text += this.bodyDecoder.decode();
 		}
